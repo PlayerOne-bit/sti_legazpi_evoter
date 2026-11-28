@@ -21,7 +21,8 @@ class DashboardPage extends StatelessWidget {
         };
     DateTime when(Election e) =>
         e.status == ElectionStatus.upcoming ? e.startDate : e.endDate;
-    final list = [...state.elections];
+    // Only seasons that have candidates; empty ones stay in the Seasons tab until filled.
+    final list = [...state.elections.where((e) => e.candidateCount > 0)];
     list.sort((a, b) {
       final r = rank(a).compareTo(rank(b));
       return r != 0 ? r : when(a).compareTo(when(b));
@@ -74,7 +75,7 @@ class DashboardPage extends StatelessWidget {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                          'No open or upcoming voting season. Create one in the Seasons tab.',
+                          'No voting season with candidates yet. Create a season and add candidates in the Seasons tab.',
                           style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ],

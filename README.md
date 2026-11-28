@@ -80,6 +80,10 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 1.1.3 · November 29, 2026
+- Creating or editing a season has a **Candidates can vote** switch. It is off by default, so students running in the season cannot vote unless an organizer turns it on.
+- The admin dashboard lists only seasons that have candidates. Seasons without candidates are still in the Seasons tab.
+
 ### 1.1.1 – 1.1.2 · November 29, 2026
 - Grade 11 and 12 students have a Traditional strand or a Modern track (ACAD or TECH), chosen with a toggle when adding or editing a student.
 - The Excel import asks for the Grade 11 and 12 track. With Modern, ABM, ASSH, BE, STEM and HUMSS become ACAD, and MAWD and ICT become TECH.

@@ -2,6 +2,15 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "1.1.3",
+    date: "November 29, 2026",
+    title: "Candidate voting option",
+    changes: [
+      "Organizers choose per season whether candidates can vote. By default, students running in a season cannot vote in it.",
+      "The admin dashboard lists only seasons that have candidates."
+    ]
+  },
+  {
     versions: "1.1.1 – 1.1.2",
     date: "November 29, 2026",
     title: "Senior high strands and tracks",

@@ -365,9 +365,11 @@ class Election {
   int candidateCount;
   int eligibleCount;
   int votedCount;
+  bool candidatesCanVote;
   Election(this.id, this.schoolYear, this.club, this.startDate, this.endDate,
       this.levelIds,
       {this.positionCount = 0,
+      this.candidatesCanVote = false,
       this.candidateCount = 0,
       this.eligibleCount = 0,
       this.votedCount = 0});
@@ -619,7 +621,8 @@ class AppState extends ChangeNotifier {
                 positionCount: e['positionCount'] ?? 0,
                 candidateCount: e['candidateCount'] ?? 0,
                 eligibleCount: e['eligibleCount'] ?? 0,
-                votedCount: e['votedCount'] ?? 0),
+                votedCount: e['votedCount'] ?? 0,
+                candidatesCanVote: e['candidatesCanVote'] == true),
       ];
       history = [
         for (final h in r[2])
@@ -792,6 +795,7 @@ class AppState extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required Set<int> levels,
+    bool candidatesCanVote = false,
   }) async {
     final body = {
       'club': club.trim(),
@@ -799,6 +803,7 @@ class AppState extends ChangeNotifier {
       'startDate': start.toUtc().toIso8601String(),
       'endDate': end.toUtc().toIso8601String(),
       'gradeLevelIds': levels.toList()..sort(),
+      'candidatesCanVote': candidatesCanVote,
     };
     try {
       if (id == null) {

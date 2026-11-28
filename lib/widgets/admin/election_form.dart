@@ -22,6 +22,7 @@ Future<void> showElectionForm(BuildContext context,
   Set<int> levels = {
     ...(existing?.levelIds ?? state.gradeLevels.map((g) => g.id))
   };
+  bool candidatesCanVote = existing?.candidatesCanVote ?? false;
   String? error;
   bool saving = false;
 
@@ -209,6 +210,21 @@ Future<void> showElectionForm(BuildContext context,
                         ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Candidates can vote'),
+                    subtitle: Text(
+                      candidatesCanVote
+                          ? 'Students running in this season can also vote.'
+                          : 'Students running in this season cannot vote.',
+                      style: TextStyle(color: C.muted, fontSize: 12),
+                    ),
+                    value: candidatesCanVote,
+                    onChanged: locked
+                        ? null
+                        : (v) => setS(() => candidatesCanVote = v),
+                  ),
                   const Divider(height: 32),
                   const Text('Party lists',
                       style: TextStyle(fontWeight: FontWeight.w700)),
@@ -319,6 +335,7 @@ Future<void> showElectionForm(BuildContext context,
                         start: start,
                         end: end,
                         levels: levels,
+                        candidatesCanVote: candidatesCanVote,
                       );
                       if (err != null) {
                         setS(() {
