@@ -2,6 +2,15 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "1.1.4",
+    date: "November 29, 2026",
+    title: "Student name editing",
+    changes: [
+      "Editing an imported student puts the middle name in the Middle name field instead of First name.",
+      "Clearer message when email sending is not set up on the server."
+    ]
+  },
+  {
     versions: "1.1.3",
     date: "November 29, 2026",
     title: "Candidate voting option",

@@ -841,7 +841,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                  'Gmail email is not configured on the server yet.',
+                                  'Email sending is not set up on the server yet.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                       color: C.muted, fontSize: 12.5)),

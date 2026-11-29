@@ -80,6 +80,10 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 1.1.4 · November 29, 2026
+- Editing an imported student puts the last given name in **Middle name** (with Dela, De Los and similar), not in First name.
+- The season voter screen says "Email sending is not set up" when the server has no email provider. It no longer names Gmail.
+
 ### 1.1.3 · November 29, 2026
 - Creating or editing a season has a **Candidates can vote** switch. It is off by default, so students running in the season cannot vote unless an organizer turns it on.
 - The admin dashboard lists only seasons that have candidates. Seasons without candidates are still in the Seasons tab.
@@ -98,7 +102,7 @@ Small fixes are grouped with the version they came with.
 
 ### 1.0.9 · November 27, 2026
 - Season voter list shows password-email progress, the number remaining, and students without a valid school email.
-- When Gmail's rolling 24-hour send limit pauses a large batch, a live countdown shows when organizers can continue. The next batch skips students already emailed.
+- When the rolling 24-hour send limit pauses a large batch, a live countdown shows when organizers can continue. The next batch skips students already emailed.
 
 ### 1.0.7 – 1.0.8 · November 25, 2026
 - Works on phones held sideways: the admin menu moves to the side, and dialogs and the photo cropper fit the screen. On the Students screen the search and filters scroll away with the list, so the students get the full height.
