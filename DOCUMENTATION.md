@@ -6,7 +6,7 @@ STI eVoter is the student election system of STI College Legazpi. It has three p
 |---|---|---|
 | **App** | [`sti_legazpi_evoter`](https://github.com/PlayerOne-bit/sti_legazpi_evoter) (this repo) | Flutter app for Android and Windows, used by both students and admins. |
 | **Server** | [`sti_legazpi_evoter_backend`](https://github.com/PlayerOne-bit/sti_legazpi_evoter_backend) | ASP.NET Core Web API with a PostgreSQL database. All rules and data live here. |
-| **Download page** | `download-site/` in this repo | Static landing page deployed to Cloudflare Workers with Static Assets. Its assigned `workers.dev` URL is shown in the Cloudflare dashboard. |
+| **Download page** | `download-site/` in this repo | Static landing page deployed to Cloudflare Workers with Static Assets, at `https://sti-legazpi-evoter.wakaione.com` (the old `workers.dev` address still works). |
 
 For day-to-day use and releasing, see [README.md](README.md). For running and maintaining the server, see the backend's README.
 
