@@ -4,20 +4,13 @@ import '../../data/mock.dart';
 
 /// Adds a student, or edits [existing] (super admin only).
 Future<void> showStudentForm(BuildContext context, {Student? existing}) async {
-  // Names are stored as "Last, First Middle"; when editing, everything after the comma goes in First name.
-  final comma = existing?.fullName.indexOf(',') ?? -1;
+  // Names are stored as "Last, First Middle". When editing, the last word after the comma
+  // (with a particle like "Dela" before it) is shown as the middle name.
+  final parts = existing == null ? null : StudentName.split(existing.fullName);
   final numCtl = TextEditingController(text: existing?.studentNum ?? '');
-  final lastCtl = TextEditingController(
-      text: existing == null
-          ? ''
-          : comma < 0
-              ? existing.fullName
-              : existing.fullName.substring(0, comma).trim());
-  final firstCtl = TextEditingController(
-      text: existing == null || comma < 0
-          ? ''
-          : existing.fullName.substring(comma + 1).trim());
-  final middleCtl = TextEditingController();
+  final lastCtl = TextEditingController(text: parts?.last ?? '');
+  final firstCtl = TextEditingController(text: parts?.first ?? '');
+  final middleCtl = TextEditingController(text: parts?.middle ?? '');
   String fullName() {
     final last = lastCtl.text.trim();
     final given = '${firstCtl.text.trim()} ${middleCtl.text.trim()}'.trim();

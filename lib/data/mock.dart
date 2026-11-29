@@ -23,6 +23,55 @@ class Program {
   const Program(this.id, this.code, this.name);
 }
 
+/// Splits a stored "Last, First Middle" name for editing. The stored text has no marker
+/// for where the first name ends, so the last word is taken as the middle name, together
+/// with particles before it ("Dela Rosa", "De Los Santos"). A single given name has no middle.
+class StudentName {
+  final String last;
+  final String first;
+  final String middle;
+  const StudentName(this.last, this.first, this.middle);
+
+  static const _particles = {
+    'de',
+    'del',
+    'dela',
+    'della',
+    'delos',
+    'las',
+    'los',
+    'la',
+    'san',
+    'sta',
+    'sta.',
+    'santa',
+    'santo',
+    'van',
+    'von',
+    'da',
+    'di',
+  };
+
+  static StudentName split(String fullName) {
+    final comma = fullName.indexOf(',');
+    if (comma < 0) return StudentName(fullName.trim(), '', '');
+    final last = fullName.substring(0, comma).trim();
+    final words = fullName
+        .substring(comma + 1)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.length < 2) return StudentName(last, words.join(' '), '');
+    var cut = words.length - 1;
+    while (cut > 1 && _particles.contains(words[cut - 1].toLowerCase())) {
+      cut--;
+    }
+    return StudentName(
+        last, words.sublist(0, cut).join(' '), words.sublist(cut).join(' '));
+  }
+}
+
 /// Grade 7 to 10 are always JHS. Grade 11 and 12 use a traditional strand or a
 /// modern track (ACAD, TECH). Every other code is a tertiary program.
 class SchoolPrograms {
