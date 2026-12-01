@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../data/admin_accounts.dart';
 import '../../data/api.dart';
@@ -416,39 +417,56 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
 
         // On short screens (a phone held sideways) the search and filters scroll away with
         // the list, so the students get the whole height instead of a thin strip.
-        if (MediaQuery.sizeOf(context).height < 560) {
-          return ListView(
-            key: ValueKey('$status-$schoolYear-$gradeLevelId'),
-            padding: const EdgeInsets.only(bottom: 24),
+        // Wide windows and phones held sideways show students in two or three columns.
+        // Rows are built lazily, since a school can have thousands of students.
+        return LayoutBuilder(builder: (context, box) {
+          final columns = ResponsiveGrid.columnsFor(box.maxWidth - 40);
+          final rows = (list.length + columns - 1) ~/ columns;
+          Widget rowAt(int r) {
+            final start = r * columns;
+            final end = (start + columns).clamp(0, list.length);
+            return FadeSlideIn(
+              index: r,
+              child: ResponsiveGrid.row(
+                  [for (final s in list.sublist(start, end)) card(s)], columns),
+            );
+          }
+
+          final key = ValueKey('$status-$schoolYear-$gradeLevelId-$columns');
+          if (MediaQuery.sizeOf(context).height < 560) {
+            return CustomScrollView(
+              key: key,
+              slivers: [
+                SliverList.list(
+                    children: [...header, const SizedBox(height: 10)]),
+                if (list.isEmpty)
+                  SliverToBoxAdapter(child: empty)
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    sliver: SliverList.builder(
+                        itemCount: rows, itemBuilder: (_, r) => rowAt(r)),
+                  ),
+              ],
+            );
+          }
+
+          return Column(
             children: [
               ...header,
-              const SizedBox(height: 10),
-              if (list.isEmpty)
-                empty
-              else
-                for (var i = 0; i < list.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: FadeSlideIn(index: i, child: card(list[i])),
-                  ),
+              Expanded(
+                child: list.isEmpty
+                    ? Center(child: empty)
+                    : ListView.builder(
+                        key: key,
+                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                        itemCount: rows,
+                        itemBuilder: (_, r) => rowAt(r),
+                      ),
+              ),
             ],
           );
-        }
-
-        return Column(
-          children: [
-            ...header,
-            Expanded(
-              child: list.isEmpty
-                  ? Center(child: empty)
-                  : StaggerListView(
-                      key: ValueKey('$status-$schoolYear-$gradeLevelId'),
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-                      children: [for (final s in list) card(s)],
-                    ),
-            ),
-          ],
-        );
+        });
       },
     );
   }

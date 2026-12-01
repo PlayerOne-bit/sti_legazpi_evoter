@@ -58,7 +58,7 @@ class _AdminShellState extends State<AdminShell> {
         // Short screens (phones sideways) only fit the rail without labels under every icon.
         final short = c.maxHeight < 480;
         final body = CenteredBody(
-          maxWidth: 900,
+          maxWidth: 1280,
           child: ListenableBuilder(
             listenable: state,
             builder: (_, __) {

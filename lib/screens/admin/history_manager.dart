@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../data/mock.dart';
 import '../../widgets/admin/history_card.dart';
@@ -21,8 +22,9 @@ class HistoryManagerPage extends StatelessWidget {
                   child: Text(
                       'No finished seasons yet. Close an election and it will appear here.')),
             ),
-          for (final s in state.history)
-            HistoryCard(
+          ResponsiveGrid(minItemWidth: 360, children: [
+            for (final s in state.history)
+              HistoryCard(
               season: s,
               onTap: () async {
                 final err = await state.loadSeasonWinners(s);
@@ -36,6 +38,7 @@ class HistoryManagerPage extends StatelessWidget {
                     MaterialPageRoute(builder: (_) => SeasonScreen(season: s)));
               },
             ),
+          ]),
         ],
       ),
     );

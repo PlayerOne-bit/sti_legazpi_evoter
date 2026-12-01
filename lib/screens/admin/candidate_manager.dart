@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../data/api.dart';
@@ -869,7 +870,9 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                       : 'No candidates.',
                   style: TextStyle(color: C.muted, fontSize: 13)),
             ),
-          for (final c in list) _candidateTile(c, e, editable),
+          ResponsiveGrid(
+              minItemWidth: 320,
+              children: [for (final c in list) _candidateTile(c, e, editable)]),
         ],
       ),
     );
@@ -987,7 +990,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                 )
               : null,
           body: CenteredBody(
-            maxWidth: 800,
+            maxWidth: 1100,
             child: StaggerListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
               children: [

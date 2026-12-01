@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../data/api.dart';
 import '../../data/mock.dart';
@@ -82,14 +83,16 @@ class DashboardPage extends StatelessWidget {
                 ),
               )
             else
-              for (final e in seasons)
-                _SeasonTimerCard(
-                  key: ValueKey(
-                      '${e.id}-${e.status.name}-${e.startDate.millisecondsSinceEpoch}-${e.endDate.millisecondsSinceEpoch}'),
-                  election: e,
-                  onFinished: state.touch,
-                  onClose: () => _close(context, e),
-                ),
+              ResponsiveGrid(minItemWidth: 380, children: [
+                for (final e in seasons)
+                  _SeasonTimerCard(
+                    key: ValueKey(
+                        '${e.id}-${e.status.name}-${e.startDate.millisecondsSinceEpoch}-${e.endDate.millisecondsSinceEpoch}'),
+                    election: e,
+                    onFinished: state.touch,
+                    onClose: () => _close(context, e),
+                  ),
+              ]),
           ],
         );
       },

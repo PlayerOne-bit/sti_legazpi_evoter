@@ -2,6 +2,17 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "1.1.5",
+    date: "December 2, 2026",
+    title: "Ballot receipts and candidate cards",
+    changes: [
+      "After voting you get an official ballot receipt with your choices, the time cast and a reference number. Open it again from the home screen while voting is open.",
+      "Tap a candidate to see a popup card with their photo, name, position, party list and motto.",
+      "Admin screens show two or three columns on wide windows and phones held sideways.",
+      "Seasons that end with nobody voting are deleted automatically."
+    ]
+  },
+  {
     versions: "1.1.4",
     date: "November 29, 2026",
     title: "Student name editing",

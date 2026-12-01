@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/excel_io.dart';
 import '../../data/mock.dart';
 import '../../theme.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../widgets/centered_body.dart';
@@ -771,7 +772,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
         ],
       ),
       body: CenteredBody(
-        maxWidth: 820,
+        maxWidth: 1100,
         child: _loading && d == null
             ? const Center(child: CircularProgressIndicator())
             : _error != null && d == null
@@ -866,10 +867,12 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                               style: TextStyle(color: C.muted),
                             ),
                           ),
-                        for (var i = 0; i < list.length; i++)
-                          FadeSlideIn(
-                              index: i + 2,
-                              child: _tile(list[i], d.closed, d.emailReady)),
+                        ResponsiveGrid(children: [
+                          for (var i = 0; i < list.length; i++)
+                            FadeSlideIn(
+                                index: i + 2,
+                                child: _tile(list[i], d.closed, d.emailReady)),
+                        ]),
                       ],
                     ),
                   ),

@@ -8,6 +8,7 @@ import '../../widgets/centered_body.dart';
 import '../../theme.dart';
 import '../../widgets/client/candidate_card.dart';
 import '../../widgets/client/vote_stepper.dart';
+import 'receipt_screen.dart';
 
 class VoteScreen extends StatefulWidget {
   const VoteScreen({super.key});
@@ -49,14 +50,22 @@ class _VoteScreenState extends State<VoteScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() => _busy = true);
     final err = await state.submitVote();
     if (!mounted) return;
     setState(() => _busy = false);
+    final receipt = state.receipt;
+    if (err == null && receipt != null) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(
+          builder: (_) => ReceiptScreen(receipt: receipt, justVoted: true)));
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err ?? 'Ballot submitted. Thanks for voting.')));
-    if (err == null || state.hasVoted || state.homeActive == null)
+    if (err == null || state.hasVoted || state.homeActive == null) {
       Navigator.of(context).pop();
+    }
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -149,9 +158,10 @@ class _VoteScreenState extends State<VoteScreen> {
                       Expanded(
                         child: isLast
                             ? BlueButton(
-                                label: 'Submit ballot',
+                                label:
+                                    _busy ? 'Submitting...' : 'Submit ballot',
                                 icon: Icons.how_to_vote,
-                                onPressed: _submit)
+                                onPressed: _busy ? null : _submit)
                             : BlueButton(
                                 label: _chosen(page)
                                     ? 'Next'
@@ -214,7 +224,10 @@ class _PositionPage extends StatelessWidget {
                   selectable: true,
                   selected: state.selections[position.id] == c.id,
                   onTap: () => state.select(position.id, c.id),
-                  onInfo: () => showCandidateSheet(context, c),
+                  onInfo: () => showCandidateCard(context, c,
+                      position: position.title,
+                      selected: state.selections[position.id] == c.id,
+                      onChoose: () => state.select(position.id, c.id)),
                 ),
             ]),
           ),

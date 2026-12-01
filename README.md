@@ -23,7 +23,7 @@ Sign in with **Admin** on the sign-in screen.
 | Screen | What it does |
 |---|---|
 | **Dashboard** | The current season, a live countdown, and turnout. |
-| **Seasons** | Create a season: club, school year, voting dates and who can vote by grade level. The date calendar shows the chosen days in blue and days already used by another season circled in red. Upcoming seasons can be edited or deleted. Once voting starts a season is locked; end it with **Close season and tally votes**. A season that still has no candidates when voting opens is deleted automatically. |
+| **Seasons** | Create a season: club, school year, voting dates and who can vote by grade level. The date calendar shows the chosen days in blue and days already used by another season circled in red. Upcoming seasons can be edited or deleted. Once voting starts a season is locked; end it with **Close season and tally votes**. A season that still has no candidates when voting opens is deleted automatically, and so is a season whose voting ended with nobody voting. |
 | **Candidates** | Candidates for a season, with photos (cropped square) and party lists. Positions are created from **Add candidate** by choosing **New position**; each position can be renamed, re-ranked or deleted from its own menu. Editable until voting starts. |
 | **Party lists** | Names, colors and logos. |
 | **Voters** | The season's voter list with a password for each student. Send passwords by email one at a time or all at once, make a new password, or export the list to Excel. |
@@ -79,6 +79,12 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 ## Update history
 
 Small fixes are grouped with the version they came with.
+
+### 1.1.5 · December 2, 2026
+- After voting, students get an **official ballot receipt** with their choices, the time cast and a reference number. It is kept on their device and can be opened again from the home screen with **View ballot receipt** while the season is open.
+- Tapping a candidate opens a popup card with a large photo, name, position, party list and motto. On the ballot, the card also has a **Choose** button.
+- Admin screens use the full width of a window or a phone held sideways: seasons, history, students, voters, candidates and admins are shown in two or three columns when there is room.
+- A season whose voting ended with nobody voting is deleted automatically, from Seasons or from History.
 
 ### 1.1.4 · November 29, 2026
 - Editing an imported student puts the last given name in **Middle name** (with Dela, De Los and similar), not in First name.

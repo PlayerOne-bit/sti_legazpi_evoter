@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'receipt.dart';
 
 class Position {
   final int id;
@@ -502,6 +503,9 @@ class AppState extends ChangeNotifier {
   List<Candidate> candidates = [];
   final Map<int, int> selections = {};
 
+  /// The receipt of the ballot this student cast in the open season, if this device has it.
+  VoteReceipt? receipt;
+
   String get electionLabel {
     final e = homeActive;
     return e == null ? '' : '${e.club}, ${e.schoolYear}';
@@ -520,6 +524,10 @@ class AppState extends ChangeNotifier {
       homeWaiting = j['waitingForTally'] as bool;
       hasVoted = j['hasVoted'] as bool;
       isCandidate = j['isCandidate'] == true;
+      final activeId = homeActive?.id;
+      receipt = hasVoted && activeId != null
+          ? await VoteReceipt.load(me!.id, activeId)
+          : null;
       final cid = j['candidatesElectionId'] as int?;
       if (cid != null) {
         await loadBallot(cid);
@@ -603,9 +611,36 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  VoteReceipt? _draftReceipt(ClientElection e) {
+    final student = me;
+    if (student == null) return null;
+    final choices = <ReceiptChoice>[];
+    for (final p in [...positions]
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder))) {
+      final id = selections[p.id];
+      if (id == null) continue;
+      final c = candidates.where((x) => x.id == id).firstOrNull;
+      if (c == null) continue;
+      choices.add(ReceiptChoice(p.title, c.name, c.partyList));
+    }
+    return VoteReceipt(
+      electionId: e.id,
+      club: e.club,
+      schoolYear: e.schoolYear,
+      voterName: student.fullName,
+      studentNum: student.studentNum,
+      gradeLevel: gradeName(student.gradeLevelId),
+      castAt: Api.now,
+      choices: choices,
+    );
+  }
+
   Future<String?> submitVote() async {
-    final id = homeActive?.id;
+    final active = homeActive;
+    final id = active?.id;
     if (id == null) return 'Voting is not open right now.';
+    final draft = _draftReceipt(active!);
+    final studentId = me?.id;
     try {
       await Api.post('/api/client/elections/$id/vote', {
         'choices': [
@@ -614,7 +649,9 @@ class AppState extends ChangeNotifier {
         ],
       });
       selections.clear();
+      if (draft != null && studentId != null) await draft.save(studentId);
       await loadHome();
+      receipt ??= draft;
       return null;
     } on ApiException catch (e) {
       if (e.status == 409 || e.status == 403) await loadHome();
@@ -1214,6 +1251,7 @@ class AppState extends ChangeNotifier {
     positions = [];
     candidates = [];
     selections.clear();
+    receipt = null;
     adminLoaded = false;
     adminError = null;
     elections = [];

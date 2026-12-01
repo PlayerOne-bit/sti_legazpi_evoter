@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../data/mock.dart';
 import '../../theme.dart';
@@ -81,33 +82,42 @@ class SeasonManagerPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
           children: [
             if (open.isNotEmpty) _heading('Open now'),
-            for (final e in open)
-              ElectionCard(
-                election: e,
-                onCandidates: () => _candidates(context, e),
-                onVoters: () => _voters(context, e),
-                onParties: () => _parties(context, e),
-                onClose: () => _close(context, e),
-              ),
+            if (open.isNotEmpty)
+              ResponsiveGrid(children: [
+                for (final e in open)
+                  ElectionCard(
+                    election: e,
+                    onCandidates: () => _candidates(context, e),
+                    onVoters: () => _voters(context, e),
+                    onParties: () => _parties(context, e),
+                    onClose: () => _close(context, e),
+                  ),
+              ]),
             if (ended.isNotEmpty) _heading('Voting ended, tally pending'),
-            for (final e in ended)
-              ElectionCard(
-                election: e,
-                onCandidates: () => _candidates(context, e),
-                onVoters: () => _voters(context, e),
-                onParties: () => _parties(context, e),
-                onClose: () => _close(context, e),
-              ),
+            if (ended.isNotEmpty)
+              ResponsiveGrid(children: [
+                for (final e in ended)
+                  ElectionCard(
+                    election: e,
+                    onCandidates: () => _candidates(context, e),
+                    onVoters: () => _voters(context, e),
+                    onParties: () => _parties(context, e),
+                    onClose: () => _close(context, e),
+                  ),
+              ]),
             if (upcoming.isNotEmpty) _heading('Upcoming'),
-            for (final e in upcoming)
-              ElectionCard(
-                election: e,
-                onCandidates: () => _candidates(context, e),
-                onVoters: () => _voters(context, e),
-                onParties: () => _parties(context, e),
-                onEdit: () => showElectionForm(context, existing: e),
-                onDelete: () => _delete(context, e),
-              ),
+            if (upcoming.isNotEmpty)
+              ResponsiveGrid(children: [
+                for (final e in upcoming)
+                  ElectionCard(
+                    election: e,
+                    onCandidates: () => _candidates(context, e),
+                    onVoters: () => _voters(context, e),
+                    onParties: () => _parties(context, e),
+                    onEdit: () => showElectionForm(context, existing: e),
+                    onDelete: () => _delete(context, e),
+                  ),
+              ]),
             if (open.isEmpty && ended.isEmpty && upcoming.isEmpty)
               Padding(
                 padding: EdgeInsets.all(28),

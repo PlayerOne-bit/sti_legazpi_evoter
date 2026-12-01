@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../data/admin_accounts.dart';
 import '../../data/api.dart';
@@ -482,7 +483,7 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
             ],
           ),
           const SizedBox(height: 12),
-          for (final a in admins) _adminTile(a),
+          ResponsiveGrid(children: [for (final a in admins) _adminTile(a)]),
         ],
       ],
     );

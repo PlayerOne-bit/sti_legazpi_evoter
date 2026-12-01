@@ -11,6 +11,7 @@ import '../../widgets/client/candidate_card.dart';
 import '../../widgets/doomsday_timer.dart';
 import '../auth.dart';
 import '../result_screen.dart';
+import 'receipt_screen.dart';
 import 'vote_screen.dart';
 import '../../widgets/loading_view.dart';
 
@@ -220,6 +221,17 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
                               ),
                             ]),
                             const SizedBox(height: 12),
+                            if (state.receipt != null) ...[
+                              BlueButton(
+                                label: 'View ballot receipt',
+                                icon: Icons.receipt_long,
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => ReceiptScreen(
+                                            receipt: state.receipt!))),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
                             BlueButton(
                               label: 'See live tally',
                               icon: Icons.bar_chart,
@@ -292,7 +304,7 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
                         style: TextStyle(
                             fontSize: 22, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text('Tap a card to read their vision.',
+                    Text('Tap a card to see their photo, party list and motto.',
                         style: TextStyle(color: C.muted)),
                     const SizedBox(height: 16),
                     for (final p in state.positions)
@@ -435,7 +447,9 @@ class _PositionSection extends StatelessWidget {
             children: [
               for (final c in list)
                 CandidateCard(
-                    candidate: c, onTap: () => showCandidateSheet(context, c)),
+                    candidate: c,
+                    onTap: () => showCandidateCard(context, c,
+                        position: position.title)),
             ],
           ),
         const SizedBox(height: 10),
