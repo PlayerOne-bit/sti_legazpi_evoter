@@ -235,7 +235,7 @@ sti_legazpi_evoter_backend/
 | Nov 25 | Hosting on Render + Neon, email through Mailjet, GitHub Releases. Versions 1.0.0 to 1.0.8: app icon, seasons on the sign-in screen, range calendar, locked open seasons, season-bound sign-in, automatic housekeeping, landscape layouts, student editing |
 | Nov 27 | Switched backend email configuration to Gmail SMTP with App Passwords and persistent 500-message rolling-window tracking |
 | Nov 29 | Versions 1.1.0 to 1.1.4: student reminders, senior high strands and tracks, working Windows updates, candidate voting option. Email moved to Brevo from `no-reply@wakaione.com` |
-| Dec 2 | Versions 1.1.5 and 1.1.6: ballot receipts, candidate popup cards, multi-column admin screens and forms, candidate photos when adding, automatic removal of seasons nobody voted in |
+| Dec 2 | Versions 1.1.5 to 1.1.7: ballot receipts, candidate popup cards, multi-column admin screens and forms, candidate photos when adding, a Candidates category on the voter list, automatic removal of seasons nobody voted in |
 
 **Approach**
 - **UI first.** The screens were designed and tested with sample data before the server existed, so the flows could be tried early. The state class still lives in `lib/data/mock.dart` from that stage, though it now talks to the API.

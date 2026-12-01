@@ -2,7 +2,7 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
-    versions: "1.1.5 – 1.1.6",
+    versions: "1.1.5 – 1.1.7",
     date: "December 2, 2026",
     title: "Ballot receipts and candidate cards",
     changes: [
@@ -10,6 +10,7 @@ window.EVOTER_HISTORY = [
       "Tap a candidate to see a popup card with their photo, name, position, party list and motto.",
       "Admin screens and the season, candidate and student forms use two or three columns on wide windows and phones held sideways.",
       "Add a candidate's photo while adding the candidate.",
+      "When candidates cannot vote, the voter count leaves them out; they are listed under a new Candidates category and can still get their password.",
       "Seasons that end with nobody voting are deleted automatically."
     ]
   },

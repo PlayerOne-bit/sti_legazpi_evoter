@@ -80,12 +80,13 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
-### 1.1.5 – 1.1.6 · December 2, 2026
+### 1.1.5 – 1.1.7 · December 2, 2026
 - After voting, students get an **official ballot receipt** with their choices, the time cast and a reference number. It is kept on their device and can be opened again from the home screen with **View ballot receipt** while the season is open.
 - Tapping a candidate opens a popup card with a large photo, name, position, party list and motto. On the ballot, the card also has a **Choose** button.
 - Admin screens use the full width of a window or a phone held sideways: seasons, history, students, voters, candidates and admins are shown in two or three columns when there is room.
 - The **Create voting season**, **Edit voting season**, **Add candidate** and **Add student** forms use two columns on a window or a phone held sideways, with less padding on short screens, so they fit without long scrolling. On a phone held upright they stay one column.
 - **Add candidate** can set the candidate's photo before saving. The photo sits beside the fields on a window or sideways phone, and above them on a phone held upright. Photos can still be changed or removed later from the candidate's photo or menu.
+- In a season where candidates cannot vote, the **Voters** count leaves candidates out. They are listed under a new **Candidates** category on the Voters screen, where their passwords can still be seen and emailed so they can sign in.
 - A season whose voting ended with nobody voting is deleted automatically, from Seasons or from History.
 
 ### 1.1.4 · November 29, 2026

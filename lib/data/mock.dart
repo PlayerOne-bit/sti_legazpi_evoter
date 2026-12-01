@@ -186,6 +186,10 @@ class SeasonVoter {
   final DateTime? votedAt;
   final String? email;
   final DateTime? passwordSentAt;
+
+  /// Running in this season. When the season does not let candidates vote, they are
+  /// listed under Candidates (to see and send their password) but not counted as voters.
+  final bool isCandidate;
   const SeasonVoter(
       this.studentId,
       this.studentNum,
@@ -199,7 +203,8 @@ class SeasonVoter {
       this.hasVoted,
       this.votedAt,
       [this.email,
-      this.passwordSentAt]);
+      this.passwordSentAt,
+      this.isCandidate = false]);
   String get initials => personInitials(fullName);
 }
 
@@ -209,9 +214,16 @@ class SeasonVoters {
   final int voted;
   final List<SeasonVoter> items;
   final bool emailReady;
+  final bool candidatesCanVote;
+  final int candidates;
   const SeasonVoters(this.status, this.total, this.voted, this.items,
-      [this.emailReady = false]);
+      [this.emailReady = false,
+      this.candidatesCanVote = true,
+      this.candidates = 0]);
   bool get closed => status == 'closed';
+
+  /// Whether [v] counts as a voter of this season (total, voted, turnout).
+  bool counts(SeasonVoter v) => candidatesCanVote || !v.isCandidate;
 }
 
 class MailJob {
@@ -1036,9 +1048,12 @@ class AppState extends ChangeNotifier {
               v['passwordSentAt'] == null
                   ? null
                   : parseUtc(v['passwordSentAt']),
+              v['isCandidate'] == true,
             ),
         ],
-        j['emailReady'] == true);
+        j['emailReady'] == true,
+        j['candidatesCanVote'] != false,
+        j['candidates'] ?? 0);
   }
 
   Future<String> emailSeasonPassword(int electionId, int studentId) async {

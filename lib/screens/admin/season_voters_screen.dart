@@ -11,7 +11,7 @@ import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../widgets/centered_body.dart';
 
-enum _Show { all, notVoted, voted }
+enum _Show { all, notVoted, voted, candidates }
 
 class SeasonVotersScreen extends StatefulWidget {
   final int electionId;
@@ -501,6 +501,14 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
               style: const TextStyle(
                   color: Colors.white, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
+          if (!d.candidatesCanVote && d.candidates > 0) ...[
+            Text(
+                d.candidates == 1
+                    ? '1 candidate is not counted, since candidates cannot vote in this season. Find them under Candidates.'
+                    : '${d.candidates} candidates are not counted, since candidates cannot vote in this season. Find them under Candidates.',
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            const SizedBox(height: 4),
+          ],
           Text(
               d.closed
                   ? 'This season is closed. Passwords are no longer shown.'
@@ -524,18 +532,26 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
           onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
         ),
         const SizedBox(height: 10),
-        SegmentedButton<_Show>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(value: _Show.all, label: Text('All (${d.total})')),
-            ButtonSegment(
-                value: _Show.notVoted,
-                label: Text('Not voted (${d.total - d.voted})')),
-            ButtonSegment(
-                value: _Show.voted, label: Text('Voted (${d.voted})')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final (value, label) in [
+              (_Show.all, 'All (${d.total})'),
+              (_Show.notVoted, 'Not voted (${d.total - d.voted})'),
+              (_Show.voted, 'Voted (${d.voted})'),
+              if (d.candidates > 0)
+                (_Show.candidates, 'Candidates (${d.candidates})'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: _show == value ||
+                    (value == _Show.all &&
+                        _show == _Show.candidates &&
+                        d.candidates == 0),
+                onSelected: (_) => setState(() => _show = value),
+              ),
           ],
-          selected: {_show},
-          onSelectionChanged: (v) => setState(() => _show = v.first),
         ),
       ],
     );
@@ -689,9 +705,17 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              v.hasVoted
-                  ? _Badge('Voted', C.okBg, C.ok)
-                  : _Badge('Not voted', C.warnBg, C.warnFg),
+              if (v.isCandidate && !(_data?.counts(v) ?? true))
+                _Badge('Candidate', C.tint, C.blue)
+              else if (v.hasVoted)
+                _Badge('Voted', C.okBg, C.ok)
+              else
+                _Badge('Not voted', C.warnBg, C.warnFg),
+              if (v.isCandidate && (_data?.counts(v) ?? false))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _Badge('Candidate', C.tint, C.blue),
+                ),
               if (v.votedAt != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -739,8 +763,14 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
     final list = d == null
         ? const <SeasonVoter>[]
         : (d.items.where((v) {
-            if (_show == _Show.voted && !v.hasVoted) return false;
-            if (_show == _Show.notVoted && v.hasVoted) return false;
+            if (_show == _Show.candidates && d.candidates > 0) {
+              if (!v.isCandidate) return false;
+            } else {
+              // Candidates who cannot vote are only under Candidates.
+              if (!d.counts(v)) return false;
+              if (_show == _Show.voted && !v.hasVoted) return false;
+              if (_show == _Show.notVoted && v.hasVoted) return false;
+            }
             if (_q.isEmpty) return true;
             return v.fullName.toLowerCase().contains(_q) ||
                 v.studentNum.toLowerCase().contains(_q) ||
