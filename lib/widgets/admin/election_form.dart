@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
+import 'form_dialog.dart';
 import 'party_widgets.dart';
 import 'season_range_picker.dart';
 import '../../data/mock.dart';
@@ -80,240 +81,234 @@ Future<void> showElectionForm(BuildContext context,
           if (ctx.mounted) setS(() {});
         }
 
-        return AlertDialog(
+        return FormDialog(
           title: Text(
               existing == null ? 'Create voting season' : 'Edit voting season'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: year,
-                    decoration: const InputDecoration(labelText: 'School year'),
-                    items: [
-                      for (final y in state.schoolYears)
-                        DropdownMenuItem(value: y, child: Text(y))
-                    ],
-                    onChanged: locked ? null : (v) => setS(() => year = v!),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: clubCtl,
-                    enabled: !locked,
-                    decoration: const InputDecoration(labelText: 'Club'),
-                  ),
-                  if (!locked) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      children: [
-                        for (final c in state.clubs)
-                          _DeletableChip(
-                            label: c.name,
-                            onPressed: () => setS(() => clubCtl.text = c.name),
-                            onDelete: saving
-                                ? null
-                                : () async {
-                                    final ok = await showDialog<bool>(
-                                      context: ctx,
-                                      builder: (d) => AlertDialog(
-                                        title: Text('Delete ${c.name}?'),
-                                        content: const Text(
-                                            'Removes this club from the suggestions. '
-                                            'Clubs that already have a season cannot be deleted.'),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(d, false),
-                                              child: const Text('Cancel')),
-                                          FilledButton(
-                                            style: FilledButton.styleFrom(
-                                                backgroundColor: C.danger),
+          builder: (wide) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FormColumns(wide: wide, left: [
+                DropdownButtonFormField<String>(
+                  initialValue: year,
+                  decoration: const InputDecoration(labelText: 'School year'),
+                  items: [
+                    for (final y in state.schoolYears)
+                      DropdownMenuItem(value: y, child: Text(y))
+                  ],
+                  onChanged: locked ? null : (v) => setS(() => year = v!),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: clubCtl,
+                  enabled: !locked,
+                  decoration: const InputDecoration(labelText: 'Club'),
+                ),
+                if (!locked) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      for (final c in state.clubs)
+                        _DeletableChip(
+                          label: c.name,
+                          onPressed: () => setS(() => clubCtl.text = c.name),
+                          onDelete: saving
+                              ? null
+                              : () async {
+                                  final ok = await showDialog<bool>(
+                                    context: ctx,
+                                    builder: (d) => AlertDialog(
+                                      title: Text('Delete ${c.name}?'),
+                                      content: const Text(
+                                          'Removes this club from the suggestions. '
+                                          'Clubs that already have a season cannot be deleted.'),
+                                      actions: [
+                                        TextButton(
                                             onPressed: () =>
-                                                Navigator.pop(d, true),
-                                            child: const Text('Delete'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                    if (ok != true) return;
-                                    final err = await state.deleteClub(c.id);
-                                    if (ctx.mounted) setS(() => error = err);
-                                  },
-                          ),
-                      ],
+                                                Navigator.pop(d, false),
+                                            child: const Text('Cancel')),
+                                        FilledButton(
+                                          style: FilledButton.styleFrom(
+                                              backgroundColor: C.danger),
+                                          onPressed: () =>
+                                              Navigator.pop(d, true),
+                                          child: const Text('Delete'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok != true) return;
+                                  final err = await state.deleteClub(c.id);
+                                  if (ctx.mounted) setS(() => error = err);
+                                },
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 8),
+                SeasonDatesTile(
+                  start: start,
+                  end: end,
+                  onTap: () async {
+                    final r = await showSeasonRangePicker(
+                      ctx,
+                      start: start,
+                      end: end,
+                      others:
+                          state.elections.where((e) => e.id != existing?.id),
+                      startLocked: locked,
+                    );
+                    if (r != null) {
+                      setS(() {
+                        start = r.start;
+                        end = r.end;
+                        error = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Who can vote',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    if (!locked) ...[
+                      TextButton(
+                        onPressed: () => setS(() =>
+                            levels = {...state.gradeLevels.map((g) => g.id)}),
+                        child: const Text('All'),
+                      ),
+                      TextButton(
+                        onPressed: () => setS(() => levels = <int>{}),
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final g in state.gradeLevels)
+                      FilterChip(
+                        label: Text(g.name),
+                        selected: levels.contains(g.id),
+                        onSelected: locked
+                            ? null
+                            : (v) => setS(() {
+                                  if (v) {
+                                    levels.add(g.id);
+                                  } else {
+                                    levels.remove(g.id);
+                                  }
+                                }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Candidates can vote'),
+                  subtitle: Text(
+                    candidatesCanVote
+                        ? 'Students running in this season can also vote.'
+                        : 'Students running in this season cannot vote.',
+                    style: TextStyle(color: C.muted, fontSize: 12),
+                  ),
+                  value: candidatesCanVote,
+                  onChanged:
+                      locked ? null : (v) => setS(() => candidatesCanVote = v),
+                ),
+              ], right: [
+                if (!wide) const Divider(height: 32),
+                const Text('Party lists',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                    'Tap a tag to upload its logo. Party lists typed for candidates are added here too.',
+                    style: TextStyle(color: C.muted, fontSize: 12)),
+                const SizedBox(height: 8),
+                if (state.partyLists.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 6),
+                    child: Text('No party lists yet.',
+                        style: TextStyle(color: C.muted)),
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final p in state.partyLists)
+                      InputChip(
+                        avatar: PartyLogo.of(p, radius: 12),
+                        label: Text(p.name),
+                        tooltip: 'Upload or change the logo',
+                        onPressed: saving ? null : () => editLogo(p),
+                        deleteButtonTooltipMessage: 'Delete party list',
+                        onDeleted: saving ? null : () => deletePartyList(p),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: newPartyCtl,
+                        enabled: !saving && !addingParty,
+                        onSubmitted: (_) => addPartyList(),
+                        decoration: const InputDecoration(
+                            hintText: 'New party list name', isDense: true),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Add party list',
+                      icon: addingParty
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(Icons.add_circle_outline, color: C.blue),
+                      onPressed: saving || addingParty ? null : addPartyList,
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  SeasonDatesTile(
-                    start: start,
-                    end: end,
-                    onTap: () async {
-                      final r = await showSeasonRangePicker(
-                        ctx,
-                        start: start,
-                        end: end,
-                        others:
-                            state.elections.where((e) => e.id != existing?.id),
-                        startLocked: locked,
-                      );
-                      if (r != null) {
-                        setS(() {
-                          start = r.start;
-                          end = r.end;
-                          error = null;
-                        });
-                      }
-                    },
+                ),
+                if (partyError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(partyError!, style: TextStyle(color: C.danger)),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: C.tint,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
                     children: [
+                      Icon(Icons.how_to_reg_outlined, size: 18, color: C.blue),
+                      const SizedBox(width: 8),
                       const Expanded(
-                        child: Text('Who can vote',
-                            style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                      if (!locked) ...[
-                        TextButton(
-                          onPressed: () => setS(() =>
-                              levels = {...state.gradeLevels.map((g) => g.id)}),
-                          child: const Text('All'),
-                        ),
-                        TextButton(
-                          onPressed: () => setS(() => levels = <int>{}),
-                          child: const Text('Clear'),
-                        ),
-                      ],
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final g in state.gradeLevels)
-                        FilterChip(
-                          label: Text(g.name),
-                          selected: levels.contains(g.id),
-                          onSelected: locked
-                              ? null
-                              : (v) => setS(() {
-                                    if (v) {
-                                      levels.add(g.id);
-                                    } else {
-                                      levels.remove(g.id);
-                                    }
-                                  }),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Candidates can vote'),
-                    subtitle: Text(
-                      candidatesCanVote
-                          ? 'Students running in this season can also vote.'
-                          : 'Students running in this season cannot vote.',
-                      style: TextStyle(color: C.muted, fontSize: 12),
-                    ),
-                    value: candidatesCanVote,
-                    onChanged: locked
-                        ? null
-                        : (v) => setS(() => candidatesCanVote = v),
-                  ),
-                  const Divider(height: 32),
-                  const Text('Party lists',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(
-                      'Tap a tag to upload its logo. Party lists typed for candidates are added here too.',
-                      style: TextStyle(color: C.muted, fontSize: 12)),
-                  const SizedBox(height: 8),
-                  if (state.partyLists.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 6),
-                      child: Text('No party lists yet.',
-                          style: TextStyle(color: C.muted)),
-                    ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final p in state.partyLists)
-                        InputChip(
-                          avatar: PartyLogo.of(p, radius: 12),
-                          label: Text(p.name),
-                          tooltip: 'Upload or change the logo',
-                          onPressed: saving ? null : () => editLogo(p),
-                          deleteButtonTooltipMessage: 'Delete party list',
-                          onDeleted: saving ? null : () => deletePartyList(p),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: newPartyCtl,
-                          enabled: !saving && !addingParty,
-                          onSubmitted: (_) => addPartyList(),
-                          decoration: const InputDecoration(
-                              hintText: 'New party list name', isDense: true),
+                        child: Text(
+                          'Add candidates and set positions from Candidates on the season card after saving.',
+                          style: TextStyle(fontSize: 12.5),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Add party list',
-                        icon: addingParty
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : Icon(Icons.add_circle_outline, color: C.blue),
-                        onPressed: saving || addingParty ? null : addPartyList,
-                      ),
                     ],
                   ),
-                  if (partyError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child:
-                          Text(partyError!, style: TextStyle(color: C.danger)),
-                    ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: C.tint,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.how_to_reg_outlined,
-                            size: 18, color: C.blue),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Add candidates and set positions from Candidates on the season card after saving.',
-                            style: TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(error!, style: TextStyle(color: C.danger)),
-                    ),
-                ],
-              ),
-            ),
+                ),
+              ]),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(error!, style: TextStyle(color: C.danger)),
+                ),
+            ],
           ),
           actions: [
             TextButton(
