@@ -8,7 +8,7 @@ A voting app for student elections at STI College Legazpi, for **Android** and *
 
 ## For students
 
-1. **Get the app** from the download page and sign in with your **student number** and the **season password**. The password is emailed to `lastname.XXXXXX@legazpi.sti.edu.ph` or given by your adviser. Signing in opens only the season that password belongs to.
+1. **Get the app** from the download page and sign in with your **student number** and the **season password**. The password is emailed to `lastname.XXXXXX@legazpi.sti.edu.ph` or given by your adviser. To get it yourself, tap **Get password** under **Sign in**, enter your student number, pick the season and send. Signing in opens only the season that password belongs to.
 2. **Check what's on:** the sign-in screen shows seasons voting now and coming up, with countdowns. Open **Election results history** there to see announced winners.
 3. **Vote:** pick one candidate per position, review your choices, then submit. You can vote once per season, and only while it is open.
 4. **Get reminders:** in-app notices are timed for 72, 48 and 24 hours before a season opens, and at opening. They appear while the app is open or when it is reopened; they are not operating-system push notifications while the app is closed.
@@ -79,6 +79,11 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 ## Update history
 
 Small fixes are grouped with the version they came with.
+
+### 1.1.8 · December 3, 2026
+- The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.
+- The program **BSBA** is now **BSBAOM**, Bachelor of Science in Business Administration major in Operations Management. Students keep their program, and import files that still say BSBA are read as BSBAOM.
+- New program **BSAIS**, Bachelor of Science in Accounting Information System, for adding and importing students.
 
 ### 1.1.5 – 1.1.7 · December 2, 2026
 - After voting, students get an **official ballot receipt** with their choices, the time cast and a reference number. It is kept on their device and can be opened again from the home screen with **View ballot receipt** while the season is open.

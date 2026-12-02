@@ -2,6 +2,15 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "1.1.8",
+    date: "December 3, 2026",
+    title: "Get your password",
+    changes: [
+      "Students can tap Get password on the sign-in screen, enter their student number and pick a season to have that season's password emailed to their school address.",
+      "BSBA is now BSBAOM (Business Administration major in Operations Management), and BSAIS (Accounting Information System) is added."
+    ]
+  },
+  {
     versions: "1.1.5 – 1.1.7",
     date: "December 2, 2026",
     title: "Ballot receipts and candidate cards",

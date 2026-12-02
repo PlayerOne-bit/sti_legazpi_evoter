@@ -5,6 +5,7 @@ import '../data/app_update.dart';
 import '../data/mock.dart';
 import '../theme.dart';
 import '../widgets/blue_button.dart';
+import '../widgets/get_password_dialog.dart';
 import '../widgets/season_preview.dart';
 import '../widgets/update_dialog.dart';
 import 'admin/admin_shell.dart';
@@ -479,6 +480,17 @@ class _AuthPageState extends State<AuthPage> {
             label: busy ? 'Signing in...' : 'Sign in',
             onPressed: busy ? null : _submit,
           ),
+          if (!admin) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => showGetPasswordDialog(context,
+                      studentNum: _studentUser.text),
+              icon: const Icon(Icons.key_outlined, size: 18),
+              label: const Text('Get password'),
+            ),
+          ],
         ],
       );
 

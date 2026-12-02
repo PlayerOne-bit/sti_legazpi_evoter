@@ -236,6 +236,7 @@ sti_legazpi_evoter_backend/
 | Nov 27 | Switched backend email configuration to Gmail SMTP with App Passwords and persistent 500-message rolling-window tracking |
 | Nov 29 | Versions 1.1.0 to 1.1.4: student reminders, senior high strands and tracks, working Windows updates, candidate voting option. Email moved to Brevo from `no-reply@wakaione.com` |
 | Dec 2 | Versions 1.1.5 to 1.1.7: ballot receipts, candidate popup cards, multi-column admin screens and forms, candidate photos when adding, a Candidates category on the voter list, automatic removal of seasons nobody voted in |
+| Dec 3 | Version 1.1.8: Get password on the student sign-in screen, BSBAOM and BSAIS programs |
 
 **Approach**
 - **UI first.** The screens were designed and tested with sample data before the server existed, so the flows could be tried early. The state class still lives in `lib/data/mock.dart` from that stage, though it now talks to the API.
