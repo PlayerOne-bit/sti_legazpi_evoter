@@ -20,6 +20,10 @@ Future<void> showElectionForm(BuildContext context,
   };
   bool candidatesCanVote = existing?.candidatesCanVote ?? false;
   String? error;
+  bool getClubError() =>
+      error != null &&
+      RegExp(r'club|name|already has a season', caseSensitive: false)
+          .hasMatch(error!);
   bool saving = false;
 
   await showDialog<void>(
@@ -47,8 +51,28 @@ Future<void> showElectionForm(BuildContext context,
                 TextField(
                   controller: clubCtl,
                   enabled: !locked,
-                  decoration: const InputDecoration(labelText: 'Club'),
+                  onChanged: (_) {
+                    if (error != null) setS(() => error = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Club',
+                    errorText: getClubError() ? 'Check this club name.' : null,
+                    enabledBorder: getClubError()
+                        ? const OutlineInputBorder(
+                            borderSide:
+                                BorderSide(color: Colors.red, width: 1.5))
+                        : null,
+                    focusedBorder: getClubError()
+                        ? const OutlineInputBorder(
+                            borderSide: BorderSide(color: Colors.red, width: 2))
+                        : null,
+                  ),
                 ),
+                if (error != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(error!,
+                          style: TextStyle(color: C.danger, fontSize: 12))),
                 if (!locked) ...[
                   const SizedBox(height: 8),
                   Wrap(
@@ -190,11 +214,6 @@ Future<void> showElectionForm(BuildContext context,
                   ),
                 ),
               ]),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(error!, style: TextStyle(color: C.danger)),
-                ),
             ],
           ),
           actions: [

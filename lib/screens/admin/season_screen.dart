@@ -9,6 +9,7 @@ import '../../widgets/admin/season_range_picker.dart';
 import 'season_voters_screen.dart';
 import '../../widgets/centered_body.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 
 class SeasonScreen extends StatefulWidget {
   final Season season;
@@ -286,12 +287,13 @@ class _SeasonScreenState extends State<SeasonScreen> {
               future: _poll,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
+                  return const SkeletonLoader(
+                      rows: 3, padding: EdgeInsets.zero);
                 }
                 final poll = snap.data;
+                if (snap.hasError)
+                  return Text('Could not load results: ${snap.error}',
+                      style: TextStyle(color: C.danger));
                 if (poll != null && poll.positions.isNotEmpty) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

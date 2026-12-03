@@ -26,7 +26,7 @@ class _VoteScreenState extends State<VoteScreen> {
       .where((p) => state.candidatesFor(p.id).isNotEmpty)
       .toList();
 
-  bool _chosen(int i) => state.selections.containsKey(_ps[i].id);
+  bool _chosen(int i) => state.selections[_ps[i].id]?.isNotEmpty == true;
 
   bool _canGoTo(int i) {
     for (int j = 0; j < i && j < _ps.length; j++) {
@@ -190,6 +190,16 @@ class _PositionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void choose(Candidate candidate) {
+      final changed = state.select(position.id, candidate.id);
+      if (!changed) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Choose up to ${position.maxSelections} candidates for ${position.title}.'),
+        ));
+      }
+    }
+
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -202,7 +212,10 @@ class _PositionPage extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text('Tap a card, then swipe left or press Next.',
+                Text(
+                    position.allowMultipleVotes
+                        ? 'Choose up to ${position.maxSelections}. Tap a selected card again to remove it.'
+                        : 'Tap a card to choose it. Tap it again to unselect.',
                     style: TextStyle(color: C.muted)),
               ],
             ),
@@ -222,12 +235,14 @@ class _PositionPage extends StatelessWidget {
                 CandidateCard(
                   candidate: c,
                   selectable: true,
-                  selected: state.selections[position.id] == c.id,
-                  onTap: () => state.select(position.id, c.id),
+                  selected:
+                      state.selections[position.id]?.contains(c.id) == true,
+                  onTap: () => choose(c),
                   onInfo: () => showCandidateCard(context, c,
                       position: position.title,
-                      selected: state.selections[position.id] == c.id,
-                      onChoose: () => state.select(position.id, c.id)),
+                      selected:
+                          state.selections[position.id]?.contains(c.id) == true,
+                      onChoose: () => choose(c)),
                 ),
             ]),
           ),
@@ -256,10 +271,10 @@ class _ReviewPage extends StatelessWidget {
         for (int i = 0; i < positions.length; i++)
           Builder(builder: (context) {
             final p = positions[i];
-            final id = state.selections[p.id];
-            final c = id == null
-                ? null
-                : state.candidates.firstWhere((x) => x.id == id);
+            final selected = state.candidates
+                .where((x) => state.selections[p.id]?.contains(x.id) == true)
+                .toList();
+            final c = selected.firstOrNull;
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -280,12 +295,14 @@ class _ReviewPage extends StatelessWidget {
                       children: [
                         Text(p.title,
                             style: TextStyle(color: C.muted, fontSize: 12)),
-                        Text(c?.name ?? 'No choice yet',
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w800)),
-                        if (c != null)
-                          Text(c.partyList,
-                              style: TextStyle(color: C.muted, fontSize: 13)),
+                        if (selected.isEmpty)
+                          const Text('No choice yet',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w800)),
+                        for (final choice in selected)
+                          Text('${choice.name} · ${choice.partyList}',
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),

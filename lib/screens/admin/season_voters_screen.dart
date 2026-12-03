@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/excel_io.dart';
 import '../../data/mock.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
@@ -820,7 +821,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
       body: CenteredBody(
         maxWidth: 1100,
         child: _loading && d == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonLoader(rows: 5, padding: EdgeInsets.all(20))
             : _error != null && d == null
                 ? Center(
                     child: Padding(

@@ -10,11 +10,11 @@ import '../../data/api.dart';
 import '../../data/candidate_images.dart';
 import '../../data/mock.dart';
 import '../../widgets/centered_body.dart';
-import '../../widgets/candidate_avatar.dart';
 import '../../widgets/client/candidate_card.dart';
 import '../../widgets/admin/form_dialog.dart';
 import '../../widgets/admin/party_widgets.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 
 class SeasonCandidatesScreen extends StatefulWidget {
   final Election election;
@@ -297,6 +297,9 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
 
   Future<void> _positionDialog(int electionId, {Position? existing}) async {
     final titleCtl = TextEditingController(text: existing?.title ?? '');
+    final maxCtl =
+        TextEditingController(text: '${existing?.maxSelections ?? 2}');
+    bool allowMultiple = existing?.allowMultipleVotes ?? false;
     final count = state.adminPositions.length;
     final maxRank = existing == null ? count + 1 : count;
     int rank = existing?.displayOrder ?? maxRank;
@@ -344,6 +347,22 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Allow multiple selections'),
+                  value: allowMultiple,
+                  onChanged:
+                      saving ? null : (v) => setS(() => allowMultiple = v),
+                ),
+                if (allowMultiple)
+                  TextField(
+                    controller: maxCtl,
+                    enabled: !saving,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Maximum candidates to select'),
+                  ),
+                const SizedBox(height: 10),
                 Text(
                     'Rank 1 is shown first on the ballot. Other positions move down to make room.',
                     style: TextStyle(color: C.muted, fontSize: 12)),
@@ -374,9 +393,13 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                       });
                       final err = existing == null
                           ? await state.addPosition(
-                              electionId, titleCtl.text, rank)
+                              electionId, titleCtl.text, rank,
+                              allowMultipleVotes: allowMultiple,
+                              maxSelections: int.tryParse(maxCtl.text) ?? 2)
                           : await state.updatePosition(
-                              electionId, existing.id, titleCtl.text, rank);
+                              electionId, existing.id, titleCtl.text, rank,
+                              allowMultipleVotes: allowMultiple,
+                              maxSelections: int.tryParse(maxCtl.text) ?? 2);
                       if (!ctx.mounted) return;
                       if (err != null) {
                         setS(() {
@@ -398,6 +421,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
       ),
     );
     titleCtl.dispose();
+    maxCtl.dispose();
   }
 
   Future<void> _deletePosition(int electionId, Position p) async {
@@ -911,37 +935,36 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
         children: [
           Row(
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: C.blue, borderRadius: BorderRadius.circular(9)),
-                child: Text('${p.displayOrder}',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(p.title,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
-              ),
-              IconButton(
-                tooltip: _collapsedPositions.contains(p.id)
-                    ? 'Show position candidates'
-                    : 'Hide position candidates',
-                onPressed: () => setState(() {
-                  if (!_collapsedPositions.add(p.id)) {
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() {
+                  if (!_collapsedPositions.add(p.id))
                     _collapsedPositions.remove(p.id);
-                  }
                 }),
-                icon: AnimatedRotation(
-                  turns: _collapsedPositions.contains(p.id) ? 0 : 0.5,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.expand_more),
-                ),
+                child: Row(children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: C.blue, borderRadius: BorderRadius.circular(9)),
+                    child: Text('${p.displayOrder}',
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(p.title,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 5),
+                  AnimatedRotation(
+                    turns: _collapsedPositions.contains(p.id) ? 0 : 0.5,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.expand_more),
+                  ),
+                ]),
               ),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
@@ -1033,31 +1056,20 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
       margin: const EdgeInsets.only(top: 8, bottom: 4),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: isIndependent(name) ? 0.08 : 0.18),
+        color: color.withValues(alpha: isIndependent(name) ? 0.08 : 0.30),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isIndependent(name) && editable) ...[
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _addPartyList,
-                icon: const Icon(Icons.add),
-                label: const Text('Add party list'),
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
           Row(
             children: [
               PartyLogo(
                   name: name,
                   logoUrl: party?.logoUrl,
                   color: color,
-                  radius: 17),
+                  radius: 23),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(name,
@@ -1119,10 +1131,6 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   }
 
   Widget _candidateTile(Candidate c, Election e, bool editable) {
-    final details = [
-      if (c.studentNum.isNotEmpty) c.studentNum,
-      if (c.section.isNotEmpty) 'Section ${c.section}',
-    ].join('  ·  ');
     return InkWell(
       onTap: () => showCandidateCard(context, c,
           position: state.adminPositions
@@ -1132,24 +1140,49 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8, right: 6),
-        padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: C.surface2,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: C.line),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Stack(
+              alignment: Alignment.topRight,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: CandidateAvatar(candidate: c, radius: 44),
+                SizedBox(
+                  height: 190,
+                  width: double.infinity,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: c.imageUrl == null
+                        ? Container(
+                            color: c.color,
+                            alignment: Alignment.center,
+                            child: Text(c.initials,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 42,
+                                    fontWeight: FontWeight.w800)))
+                        : Image.network(c.imageUrl!,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            errorBuilder: (_, __, ___) => Container(
+                                color: c.color,
+                                alignment: Alignment.center,
+                                child: Text(c.initials,
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 42,
+                                        fontWeight: FontWeight.w800)))),
+                  ),
                 ),
                 if (editable)
                   Positioned(
-                    right: 1,
-                    top: 1,
+                    right: 6,
+                    top: 6,
                     child: Material(
                       color: C.surface.withValues(alpha: 0.92),
                       shape: const CircleBorder(),
@@ -1171,30 +1204,22 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                   ),
               ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(details,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: C.muted, fontSize: 13)),
-                  if (c.motto.isNotEmpty)
-                    Text('"${c.motto}"',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: C.muted,
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic)),
-                ],
-              ),
-            ),
+            const SizedBox(height: 10),
+            Text(c.name,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            if (c.motto.trim().isNotEmpty)
+              Text('“${c.motto}”',
+                  style: TextStyle(
+                      color: c.color,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic)),
+            if (c.section.trim().isNotEmpty)
+              Text(
+                  [c.gradeLevel, 'Section ${c.section}']
+                      .where((x) => x.trim().isNotEmpty)
+                      .join(' · '),
+                  style: TextStyle(color: C.muted, fontSize: 12)),
             if (editable)
               PopupMenuButton<String>(
                 tooltip: 'Options',
@@ -1261,41 +1286,59 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
               children: [
                 _header(e, editable),
                 const SizedBox(height: 18),
-                if (!ready)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
+                if (!ready && state.adminCandidatesError != null)
+                  Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(state.adminCandidatesError!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: C.danger)),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                        onPressed: _reload,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry')),
+                  ]))
+                else if (!ready)
+                  const SkeletonLoader(rows: 4, padding: EdgeInsets.zero)
                 else ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        Text('Positions',
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w800)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text('ranked as shown on the ballot',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: C.muted, fontSize: 12)),
-                        ),
-                        if (editable)
-                          IconButton(
-                            tooltip: 'Save or load position types',
-                            onPressed: () => _managePositionTypes(e.id),
-                            icon: const Icon(Icons.library_add_check_outlined),
-                          ),
-                        if (editable)
-                          TextButton.icon(
-                            onPressed: () => _positionDialog(e.id),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add position'),
-                          ),
-                      ],
-                    ),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            const Text('Positions',
+                                style: TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.w800)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text('ranked as shown on the ballot',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: C.muted, fontSize: 12))),
+                          ]),
+                          if (editable) ...[
+                            const SizedBox(height: 8),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _managePositionTypes(e.id),
+                                icon: const Icon(
+                                    Icons.library_add_check_outlined),
+                                label: const Text('Position types'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () => _positionDialog(e.id),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add position'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _addPartyList,
+                                icon: const Icon(Icons.groups_2_outlined),
+                                label: const Text('Add party list'),
+                              ),
+                            ]),
+                          ],
+                        ]),
                   ),
                   if (state.adminPositions.isEmpty)
                     Padding(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'blue_button.dart';
+import 'skeleton_loader.dart';
 
 class LoadingView extends StatelessWidget {
   final String? error;
@@ -10,7 +11,7 @@ class LoadingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: error == null
-            ? const CircularProgressIndicator()
+            ? const SizedBox(width: 520, child: SkeletonLoader(rows: 5))
             : Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(

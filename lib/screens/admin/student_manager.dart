@@ -547,12 +547,9 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
           Widget rowAt(int r) {
             final start = r * columns;
             final end = (start + columns).clamp(0, pageStudents.length);
-            return FadeSlideIn(
-              index: r,
-              child: ResponsiveGrid.row(
-                  [for (final s in pageStudents.sublist(start, end)) card(s)],
-                  columns),
-            );
+            return ResponsiveGrid.row(
+                [for (final s in pageStudents.sublist(start, end)) card(s)],
+                columns);
           }
 
           final key = ValueKey(

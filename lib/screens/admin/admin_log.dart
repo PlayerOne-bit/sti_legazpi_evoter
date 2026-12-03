@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 
 class AdminLogPage extends StatefulWidget {
   const AdminLogPage({super.key});
@@ -18,6 +19,8 @@ class _AdminLogPageState extends State<AdminLogPage> {
   bool _fetching = false;
   int _page = 1;
   int _total = 0;
+  int? _latestSeenId;
+  final Set<int> _newFromOthers = {};
   static const _pageSize = 50;
   int get _pageCount => (_total / _pageSize).ceil().clamp(1, 1 << 30).toInt();
 
@@ -43,9 +46,24 @@ class _AdminLogPageState extends State<AdminLogPage> {
           await Api.get('/api/admin/logs?page=$_page&pageSize=$_pageSize')
               as Map;
       final rows = result['items'] as List;
+      final fetched = [for (final row in rows) Map<String, dynamic>.from(row)];
       if (!mounted) return;
       setState(() {
-        _items = [for (final row in rows) Map<String, dynamic>.from(row)];
+        if (_latestSeenId != null && _page == 1) {
+          for (final row in fetched) {
+            final id = (row['id'] as num?)?.toInt();
+            if (id != null &&
+                id > _latestSeenId! &&
+                row['adminUsername'] != Api.displayName) {
+              _newFromOthers.add(id);
+            }
+          }
+        }
+        final newest = fetched
+            .map((row) => (row['id'] as num?)?.toInt() ?? 0)
+            .fold<int>(0, (a, b) => a > b ? a : b);
+        if (newest > (_latestSeenId ?? 0)) _latestSeenId = newest;
+        _items = fetched;
         _total = result['total'] as int? ?? 0;
         _loading = false;
         _error = null;
@@ -95,7 +113,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: _loading && _items.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonLoader(rows: 6)
                 : _error != null && _items.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -132,24 +150,76 @@ class _AdminLogPageState extends State<AdminLogPage> {
                               final isSuper = row['isSuperAdmin'] == true;
                               final description =
                                   row['description']?.toString();
+                              final username =
+                                  row['adminUsername']?.toString() ?? 'Admin';
+                              final itemId = (row['id'] as num?)?.toInt();
+                              final newOther = itemId != null &&
+                                  _newFromOthers.contains(itemId);
+                              final startsWithName =
+                                  description?.startsWith(username) == true;
                               return ListTile(
-                                tileColor:
-                                    isSuper ? const Color(0xFFFFF3C4) : null,
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      status >= 400 ? C.danger : C.tint,
-                                  child: Icon(
-                                    status >= 400
-                                        ? Icons.error_outline
-                                        : Icons.admin_panel_settings_outlined,
-                                    color:
-                                        status >= 400 ? Colors.white : C.blue,
-                                  ),
-                                ),
-                                title: Text(
-                                    description?.isNotEmpty == true
-                                        ? description!
-                                        : '${row['adminUsername']} made an administrative change.',
+                                leading: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                          width: 12,
+                                          child: Center(
+                                              child: newOther
+                                                  ? Container(
+                                                      width: 9,
+                                                      height: 9,
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                              color: Colors.red,
+                                                              shape: BoxShape
+                                                                  .circle))
+                                                  : const SizedBox(
+                                                      width: 9, height: 9))),
+                                      CircleAvatar(
+                                        backgroundColor:
+                                            status >= 400 ? C.danger : C.tint,
+                                        child: Icon(
+                                            status >= 400
+                                                ? Icons.error_outline
+                                                : Icons
+                                                    .admin_panel_settings_outlined,
+                                            color: status >= 400
+                                                ? Colors.white
+                                                : C.blue),
+                                      ),
+                                    ]),
+                                title: Text.rich(
+                                    TextSpan(children: [
+                                      if (isSuper)
+                                        WidgetSpan(
+                                            alignment:
+                                                PlaceholderAlignment.middle,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 3),
+                                              decoration: BoxDecoration(
+                                                  color:
+                                                      const Color(0xFFFFF3C4),
+                                                  borderRadius:
+                                                      BorderRadius.circular(7)),
+                                              child: Text(username,
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w800)),
+                                            )),
+                                      if (isSuper) const TextSpan(text: ' '),
+                                      TextSpan(
+                                          text: description?.isNotEmpty == true
+                                              ? (isSuper && startsWithName
+                                                  ? description!
+                                                      .substring(
+                                                          username.length)
+                                                      .trimLeft()
+                                                  : description!)
+                                              : 'made an administrative change.'),
+                                    ]),
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w800)),
                                 subtitle: Padding(

@@ -2,6 +2,18 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "2.0.2 – 2.0.3",
+    date: "December 4, 2026",
+    title: "Flexible ballots and clearer admin tools",
+    changes: [
+      "Candidate cards now show a large image, name, motto and grade/section. Party-list controls sit beside position controls, with larger logos and stronger party colors.",
+      "Position groups collapse from their header. Admins can allow multiple selections per position and set the maximum; students can tap a selected candidate again to unselect it before submitting.",
+      "Season form errors appear beside the club field. Loading screens use skeleton placeholders and show connection errors with retry options.",
+      "Student rows no longer fade in after loading. History removes finished seasons without voters or candidates and refreshes with admin data.",
+      "Super-admin names use a rounded yellow label in the activity log; a red dot marks new log entries by other admins."
+    ]
+  },
+  {
     versions: "2.0.1",
     date: "December 4, 2026",
     title: "Admin activity and candidate tools",

@@ -10,7 +10,7 @@ A voting app for student elections at STI College Legazpi, for **Android** and *
 
 1. **Get the app** from the download page and sign in with your **student number** and the **season password**. The password is emailed to `lastname.XXXXXX@legazpi.sti.edu.ph` or given by your adviser. To get it yourself, tap **Get password** under **Sign in**, enter your student number, pick the season and send. Signing in opens only the season that password belongs to.
 2. **Check what's on:** the sign-in screen shows seasons voting now and coming up, with countdowns. Open **Election results history** there to see announced winners.
-3. **Vote:** pick one candidate per position, review your choices, then submit. You can vote once per season, and only while it is open.
+3. **Vote:** choose candidates for each position, within the selection limit set by the election admin, review your choices, then submit. You can vote once per season, and only while it is open.
 4. **Get reminders:** in-app notices are timed for 72, 48 and 24 hours before a season opens, and at opening. They appear while the app is open or when it is reopened; they are not operating-system push notifications while the app is closed.
 5. **See the results** after the season is closed and tallied. A candidate cannot vote in the season where they are running.
 
@@ -23,13 +23,13 @@ Sign in with **Admin** on the sign-in screen.
 | Screen | What it does |
 |---|---|
 | **Dashboard** | The current season, a live countdown, and turnout. |
-| **Seasons** | Create a season: club, school year, voting dates and who can vote by grade level. The date calendar shows the chosen days in blue and days already used by another season circled in red. Upcoming seasons can be edited or deleted. Once voting starts a season is locked; end it with **Close season and tally votes**. A season that still has no candidates when voting opens is deleted automatically, and so is a season whose voting ended with nobody voting. |
-| **Candidates** | Candidates for a season, with photos (cropped square) and party lists. Positions are created from **Add candidate** by choosing **New position**; each position can be renamed, re-ranked or deleted from its own menu. Editable until voting starts. |
+| **Seasons** | Create a season: club, school year, voting dates and who can vote by grade level. The date calendar shows the chosen days in blue and days already used by another season circled in red. Upcoming seasons can be edited or deleted. Once voting starts a season is locked; end it with **Close season and tally votes**. A season without candidates when voting opens is deleted automatically; finished seasons without voters or candidates are removed from History. |
+| **Candidates** | Manage positions, party lists and candidates together. Add party lists beside positions, edit party colors and logos, and use candidate cards to change photos. Positions can allow one vote or multiple selections up to a configured maximum. Position headers collapse the candidate list; saved position types can be loaded on this device. Editable until voting starts. |
 | **Party lists** | Names, colors and logos. |
 | **Voters** | The season's voter list with a password for each student. Send passwords by email one at a time or all at once, make a new password, or export the list to Excel. |
 | **Students** | Add students by hand or import from Excel, mark them inactive (graduated, transferred and so on), filter by school year and grade level. When a new school year starts (June), last year's students become inactive automatically. Importing them again (same student number, or same name with a new number) updates their school year, level and section and makes them active again. Student numbers and full names must be unique; people may share a first, middle or last name. The super admin can also edit a student's details. Grade 7 to 10 students are always JHS. Grade 11 and 12 students pick a **Traditional** strand (ABM, ASSH, BE, STEM, HUMSS, MAWD, ICT) or a **Modern** track (ACAD, TECH); the Excel import asks which one to use and can convert strands to tracks. |
 | **History** | Closed seasons with winners and polls. **Run again** copies a season's setup into a new one. |
-| **Admins** | The super admin adds and removes other admins, and can turn on two-step sign-in by email. |
+| **Admins** | The super admin adds and removes other admins, and can turn on two-step sign-in by email. The activity log is paged and marks new changes made by other admins. |
 
 The app checks for a new version on the sign-in screen and offers **Update** when one is out.
 
@@ -85,6 +85,13 @@ Small fixes are grouped with the version they came with.
 - Candidate management has colored party-list sections, candidate photo cards and collapsible position groups.
 - The dashboard shows live turnout for open seasons and can validate ballot receipt references.
 - Student lists opened from Voters are limited to that season's grade levels. Student Manager can filter more than one grade.
+
+### 2.0.2 – 2.0.3 · December 4, 2026
+- Candidate cards now show a large image, name, motto and grade/section. Party-list controls sit beside position controls, with larger logos and stronger party colors.
+- Position groups collapse from their header. Admins can allow multiple selections per position and set the maximum; students can tap a selected candidate again to unselect it before submitting.
+- Season form errors appear beside the club field. Loading screens use skeleton placeholders and show connection errors with retry options.
+- Student rows no longer fade in after loading. History removes finished seasons without voters or candidates and refreshes with admin data.
+- Super-admin names use a rounded yellow label in the activity log; a red dot marks new log entries by other admins.
 
 ### 1.1.8 · December 3, 2026
 - The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.

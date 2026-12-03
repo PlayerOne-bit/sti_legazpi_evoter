@@ -4,6 +4,7 @@ import '../../widgets/anim.dart';
 import '../../data/admin_accounts.dart';
 import '../../data/api.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 import '../../widgets/blue_button.dart';
 import 'admin_log.dart';
 
@@ -443,7 +444,7 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
   @override
   Widget build(BuildContext context) {
     if (loading && me == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const SkeletonLoader(rows: 3);
     }
     final account = me;
     if (account == null) {

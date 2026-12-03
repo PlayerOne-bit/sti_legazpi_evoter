@@ -7,7 +7,10 @@ class Position {
   final int id;
   final String title;
   final int displayOrder;
-  const Position(this.id, this.title, this.displayOrder);
+  final bool allowMultipleVotes;
+  final int maxSelections;
+  const Position(this.id, this.title, this.displayOrder,
+      {this.allowMultipleVotes = false, this.maxSelections = 1});
 }
 
 class GradeLevel {
@@ -267,12 +270,14 @@ class Candidate {
   final String? imageUrl;
   final String studentNum;
   final String section;
+  final String gradeLevel;
   const Candidate(
       this.id, this.positionId, this.name, this.partyList, this.color,
       {this.motto = '',
       this.imageUrl,
       this.studentNum = '',
-      this.section = ''});
+      this.section = '',
+      this.gradeLevel = ''});
   String get initials => personInitials(name);
 }
 
@@ -467,13 +472,16 @@ ClientElection? _clientElection(dynamic j) => j == null
         parseUtc(j['startDate']), parseUtc(j['endDate']), j['audience']);
 
 Candidate _candidate(dynamic c,
-        {String studentNum = '', String section = ''}) =>
+        {String studentNum = '',
+        String section = '',
+        String gradeLevel = ''}) =>
     Candidate(c['id'], c['positionId'], personName(c['name']),
         partyLabel(c['partyList']), colorFor(c['id']),
         motto: c['motto'] ?? '',
         imageUrl: Api.absUrl(c['imageUrl']),
         studentNum: studentNum,
-        section: section);
+        section: section,
+        gradeLevel: gradeLevel);
 
 List<PositionTally> _parseTally(dynamic j) => [
       for (final p in j)
@@ -517,7 +525,7 @@ class AppState extends ChangeNotifier {
   int? ballotElectionId;
   List<Position> positions = [];
   List<Candidate> candidates = [];
-  final Map<int, int> selections = {};
+  final Map<int, Set<int>> selections = {};
 
   /// The receipt of the ballot this student cast in the open season, if this device has it.
   VoteReceipt? receipt;
@@ -610,7 +618,9 @@ class AppState extends ChangeNotifier {
       ballotElectionId = electionId;
       positions = [
         for (final p in j['positions'])
-          Position(p['id'], p['title'], p['displayOrder'])
+          Position(p['id'], p['title'], p['displayOrder'],
+              allowMultipleVotes: p['allowMultipleVotes'] == true,
+              maxSelections: p['maxSelections'] as int? ?? 1)
       ];
       candidates = [
         for (final p in j['positions'])
@@ -626,9 +636,24 @@ class AppState extends ChangeNotifier {
   List<Candidate> candidatesFor(int positionId) =>
       candidates.where((c) => c.positionId == positionId).toList();
 
-  void select(int positionId, int candidateId) {
-    selections[positionId] = candidateId;
+  bool select(int positionId, int candidateId) {
+    final position = positions.where((p) => p.id == positionId).firstOrNull;
+    if (position == null) return false;
+    final selected = selections.putIfAbsent(positionId, () => <int>{});
+    if (selected.contains(candidateId)) {
+      selected.remove(candidateId);
+    } else if (!position.allowMultipleVotes) {
+      selected
+        ..clear()
+        ..add(candidateId);
+    } else if (selected.length < position.maxSelections) {
+      selected.add(candidateId);
+    } else {
+      return false;
+    }
+    if (selected.isEmpty) selections.remove(positionId);
     notifyListeners();
+    return true;
   }
 
   VoteReceipt? _draftReceipt(ClientElection e) {
@@ -637,11 +662,10 @@ class AppState extends ChangeNotifier {
     final choices = <ReceiptChoice>[];
     for (final p in [...positions]
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder))) {
-      final id = selections[p.id];
-      if (id == null) continue;
-      final c = candidates.where((x) => x.id == id).firstOrNull;
-      if (c == null) continue;
-      choices.add(ReceiptChoice(p.title, c.name, c.partyList));
+      for (final id in selections[p.id] ?? const <int>{}) {
+        final c = candidates.where((x) => x.id == id).firstOrNull;
+        if (c != null) choices.add(ReceiptChoice(p.title, c.name, c.partyList));
+      }
     }
     return VoteReceipt(
       electionId: e.id,
@@ -667,7 +691,8 @@ class AppState extends ChangeNotifier {
         'referenceCode': draft?.reference,
         'choices': [
           for (final e in selections.entries)
-            {'positionId': e.key, 'candidateId': e.value},
+            for (final candidateId in e.value)
+              {'positionId': e.key, 'candidateId': candidateId},
         ],
       });
       selections.clear();
@@ -693,6 +718,7 @@ class AppState extends ChangeNotifier {
   int dashVoted = 0;
 
   int? adminCandElectionId;
+  String? adminCandidatesError;
   List<Position> adminPositions = [];
   List<Candidate> adminCandidates = [];
 
@@ -1112,14 +1138,21 @@ class AppState extends ChangeNotifier {
       final p = await Api.get('/api/admin/elections/$electionId/positions');
       final c = await Api.get('/api/admin/elections/$electionId/candidates');
       adminPositions = [
-        for (final x in p) Position(x['id'], x['title'], x['displayOrder'])
+        for (final x in p)
+          Position(x['id'], x['title'], x['displayOrder'],
+              allowMultipleVotes: x['allowMultipleVotes'] == true,
+              maxSelections: x['maxSelections'] as int? ?? 1)
       ];
       adminCandidates = [
         for (final x in c)
           _candidate(x,
-              studentNum: x['studentNum'], section: x['section'] ?? '')
+              studentNum: x['studentNum'],
+              section: x['section'] ?? '',
+              gradeLevel: x['gradeLevel'] ?? '')
       ]..sort((a, b) => byName(a.name, b.name));
-    } on ApiException {
+      adminCandidatesError = null;
+    } on ApiException catch (e) {
+      adminCandidatesError = e.message;
       adminPositions = [];
       adminCandidates = [];
     }
@@ -1198,10 +1231,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<String?> addPosition(int electionId, String title, int rank) async {
+  Future<String?> addPosition(int electionId, String title, int rank,
+      {bool allowMultipleVotes = false, int maxSelections = 1}) async {
     try {
-      await Api.post('/api/admin/elections/$electionId/positions',
-          {'title': title.trim(), 'rank': rank});
+      await Api.post('/api/admin/elections/$electionId/positions', {
+        'title': title.trim(),
+        'rank': rank,
+        'allowMultipleVotes': allowMultipleVotes,
+        'maxSelections': maxSelections
+      });
       await loadAdminCandidates(electionId);
       return null;
     } on ApiException catch (e) {
@@ -1210,10 +1248,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> updatePosition(
-      int electionId, int positionId, String title, int rank) async {
+      int electionId, int positionId, String title, int rank,
+      {bool allowMultipleVotes = false, int maxSelections = 1}) async {
     try {
-      await Api.put('/api/admin/elections/$electionId/positions/$positionId',
-          {'title': title.trim(), 'rank': rank});
+      await Api.put('/api/admin/elections/$electionId/positions/$positionId', {
+        'title': title.trim(),
+        'rank': rank,
+        'allowMultipleVotes': allowMultipleVotes,
+        'maxSelections': maxSelections
+      });
       await loadAdminCandidates(electionId);
       return null;
     } on ApiException catch (e) {

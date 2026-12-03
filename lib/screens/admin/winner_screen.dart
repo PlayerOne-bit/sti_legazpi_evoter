@@ -7,6 +7,7 @@ import '../../widgets/blue_button.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/admin/poll_results.dart';
 import '../../theme.dart';
+import '../../widgets/skeleton_loader.dart';
 
 class WinnerScreen extends StatefulWidget {
   final Election election;
@@ -62,7 +63,7 @@ class _WinnerScreenState extends State<WinnerScreen> {
           future: _results,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const SkeletonLoader(rows: 5, padding: EdgeInsets.all(24));
             }
             if (snap.hasError) return Center(child: Text('${snap.error}'));
             final r = snap.data!;
