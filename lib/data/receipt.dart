@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:math';
 
 /// One line of a ballot receipt: who the student chose for a position.
 class ReceiptChoice {
@@ -29,6 +30,7 @@ class VoteReceipt {
   final String gradeLevel;
   final DateTime castAt;
   final List<ReceiptChoice> choices;
+  final String? referenceCode;
 
   const VoteReceipt({
     required this.electionId,
@@ -39,10 +41,20 @@ class VoteReceipt {
     required this.gradeLevel,
     required this.castAt,
     required this.choices,
+    this.referenceCode,
   });
+
+  static String newReference() {
+    final random = Random.secure();
+    final raw = List.generate(12, (_) => random.nextInt(16).toRadixString(16))
+        .join()
+        .toUpperCase();
+    return '${raw.substring(0, 4)}-${raw.substring(4, 8)}-${raw.substring(8, 12)}';
+  }
 
   /// A short code made from the receipt's contents, shown as XXXX-XXXX-XXXX.
   String get reference {
+    if (referenceCode != null) return referenceCode!;
     final text = [
       electionId,
       studentNum,
@@ -62,6 +74,7 @@ class VoteReceipt {
         'gradeLevel': gradeLevel,
         'castAt': castAt.toUtc().toIso8601String(),
         'choices': [for (final c in choices) c.toJson()],
+        'referenceCode': referenceCode,
       };
 
   factory VoteReceipt.fromJson(Map<String, dynamic> j) => VoteReceipt(
@@ -76,6 +89,7 @@ class VoteReceipt {
           for (final c in j['choices'] as List)
             ReceiptChoice.fromJson(c as Map<String, dynamic>)
         ],
+        referenceCode: j['referenceCode'] as String?,
       );
 
   static String _key(int studentId, int electionId) =>

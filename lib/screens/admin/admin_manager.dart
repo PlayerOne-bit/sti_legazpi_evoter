@@ -5,6 +5,7 @@ import '../../data/admin_accounts.dart';
 import '../../data/api.dart';
 import '../../theme.dart';
 import '../../widgets/blue_button.dart';
+import 'admin_log.dart';
 
 class _Field {
   final String key;
@@ -464,6 +465,23 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
     return StaggerListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
       children: [
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.receipt_long_outlined, color: C.blue),
+            title: const Text('Admin activity log',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle:
+                const Text('Review recent changes made by administrators.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Admin activity log')),
+                body: const AdminLogPage(),
+              ),
+            )),
+          ),
+        ),
+        const SizedBox(height: 12),
         _accountCard(account),
         if (account.isSuper) ...[
           const SizedBox(height: 24),

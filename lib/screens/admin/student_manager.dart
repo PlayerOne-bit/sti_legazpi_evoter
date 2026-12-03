@@ -14,7 +14,10 @@ enum _ExcelAction { importFile, template }
 enum _Status { active, inactive, all }
 
 class StudentManagerPage extends StatefulWidget {
-  const StudentManagerPage({super.key});
+  final bool standalone;
+  final Set<int>? initialGradeLevelIds;
+  const StudentManagerPage(
+      {super.key, this.standalone = false, this.initialGradeLevelIds});
 
   @override
   State<StudentManagerPage> createState() => _StudentManagerPageState();
@@ -33,11 +36,14 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
   bool busy = false;
   _Status status = _Status.active;
   String? schoolYear;
-  int? gradeLevelId;
+  final Set<int> gradeLevelIds = {};
+  int _studentPage = 1;
+  static const _studentPageSize = 100;
 
   @override
   void initState() {
     super.initState();
+    gradeLevelIds.addAll(widget.initialGradeLevelIds ?? const {});
     state.loadStudents();
     _checkSuper();
   }
@@ -55,6 +61,49 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _selectGrades() async {
+    final selected = {...gradeLevelIds};
+    final result = await showDialog<Set<int>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
+                title: const Text('Filter by grade level'),
+                content: SizedBox(
+                    width: 360,
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final grade in state.gradeLevels)
+                        CheckboxListTile(
+                          dense: true,
+                          title: Text(grade.name),
+                          value: selected.contains(grade.id),
+                          onChanged: (value) => setS(() => value == true
+                              ? selected.add(grade.id)
+                              : selected.remove(grade.id)),
+                        ),
+                    ])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, <int>{}),
+                      child: const Text('Clear')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, selected),
+                      child: const Text('Apply')),
+                ],
+              )),
+    );
+    if (result != null) {
+      setState(() {
+        gradeLevelIds
+          ..clear()
+          ..addAll(result);
+        _studentPage = 1;
+      });
+    }
   }
 
   /// Asks how Grade 11 and 12 strands in the file are saved. Null means cancelled.
@@ -222,7 +271,7 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    final content = ListenableBuilder(
       listenable: state,
       builder: (context, _) {
         final term = q.trim().toLowerCase();
@@ -233,11 +282,13 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
           ..sort((a, b) => b.compareTo(a));
         final active = state.students.where((s) => s.isActive).length;
         final inactive = state.students.length - active;
-        final list = state.students.where((s) {
+        final filteredStudents = state.students.where((s) {
           if (status == _Status.active && !s.isActive) return false;
           if (status == _Status.inactive && s.isActive) return false;
           if (schoolYear != null && s.schoolYear != schoolYear) return false;
-          if (gradeLevelId != null && s.gradeLevelId != gradeLevelId) {
+          final selectedGrades = widget.initialGradeLevelIds ?? gradeLevelIds;
+          if (selectedGrades.isNotEmpty &&
+              !selectedGrades.contains(s.gradeLevelId)) {
             return false;
           }
           if (term.isEmpty) return true;
@@ -246,8 +297,15 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
               (s.programCode ?? '').toLowerCase().contains(term) ||
               s.section.toLowerCase().contains(term);
         }).toList();
-        final filtered = schoolYear != null || gradeLevelId != null;
-
+        final pageCount = (filteredStudents.length / _studentPageSize)
+            .ceil()
+            .clamp(1, 1 << 30)
+            .toInt();
+        final page = _studentPage.clamp(1, pageCount);
+        final pageStudents = filteredStudents
+            .skip((page - 1) * _studentPageSize)
+            .take(_studentPageSize)
+            .toList();
         final header = <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
@@ -260,7 +318,10 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                       hintText: 'Search name, number, section or program',
                       prefixIcon: Icon(Icons.search),
                     ),
-                    onChanged: (v) => setState(() => q = v),
+                    onChanged: (v) => setState(() {
+                      q = v;
+                      _studentPage = 1;
+                    }),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -325,7 +386,10 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                       label: Text('All (${state.students.length})')),
                 ],
                 selected: {status},
-                onSelectionChanged: (v) => setState(() => status = v.first),
+                onSelectionChanged: (v) => setState(() {
+                  status = v.first;
+                  _studentPage = 1;
+                }),
               ),
             ),
           ),
@@ -340,21 +404,33 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                   value: schoolYear,
                   allLabel: 'All school years',
                   items: [for (final y in years) (y, 'S.Y. $y')],
-                  onChanged: (v) => setState(() => schoolYear = v),
+                  onChanged: (v) => setState(() {
+                    schoolYear = v;
+                    _studentPage = 1;
+                  }),
                 ),
                 const SizedBox(width: 8),
-                _dropdown<int>(
-                  value: gradeLevelId,
-                  allLabel: 'All year levels',
-                  items: [for (final g in state.gradeLevels) (g.id, g.name)],
-                  onChanged: (v) => setState(() => gradeLevelId = v),
-                ),
-                if (filtered) ...[
+                if (widget.initialGradeLevelIds == null)
+                  OutlinedButton.icon(
+                    onPressed: _selectGrades,
+                    icon: const Icon(Icons.filter_alt_outlined, size: 18),
+                    label: Text(gradeLevelIds.isEmpty
+                        ? 'All year levels'
+                        : '${gradeLevelIds.length} grade${gradeLevelIds.length == 1 ? '' : 's'}'),
+                  )
+                else
+                  Chip(
+                      label: Text(
+                          '${widget.initialGradeLevelIds!.length} season grade${widget.initialGradeLevelIds!.length == 1 ? '' : 's'}')),
+                if (schoolYear != null ||
+                    (widget.initialGradeLevelIds == null &&
+                        gradeLevelIds.isNotEmpty)) ...[
                   const SizedBox(width: 4),
                   TextButton.icon(
                     onPressed: () => setState(() {
                       schoolYear = null;
-                      gradeLevelId = null;
+                      gradeLevelIds.clear();
+                      _studentPage = 1;
                     }),
                     icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
                     label: const Text('Clear'),
@@ -368,7 +444,7 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                    '${list.length} student${list.length == 1 ? '' : 's'}',
+                    '${filteredStudents.length} student${filteredStudents.length == 1 ? '' : 's'}',
                     style: TextStyle(
                         color: C.muted, fontWeight: FontWeight.w600))),
           ),
@@ -415,31 +491,79 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                   _isSuper ? () => showStudentForm(context, existing: s) : null,
             );
 
+        Widget pagination() => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      filteredStudents.isEmpty
+                          ? 'No students to show'
+                          : 'Showing ${(page - 1) * _studentPageSize + 1}–${(page * _studentPageSize).clamp(1, filteredStudents.length)} of ${filteredStudents.length}',
+                      style: TextStyle(color: C.muted, fontSize: 12),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'First page',
+                    onPressed: page <= 1
+                        ? null
+                        : () => setState(() => _studentPage = 1),
+                    icon: const Icon(Icons.first_page),
+                  ),
+                  IconButton(
+                    tooltip: 'Previous page',
+                    onPressed: page <= 1
+                        ? null
+                        : () => setState(() => _studentPage = page - 1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text('$page / $pageCount',
+                      style: TextStyle(color: C.muted, fontSize: 12)),
+                  IconButton(
+                    tooltip: 'Next page',
+                    onPressed: page >= pageCount
+                        ? null
+                        : () => setState(() => _studentPage = page + 1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  IconButton(
+                    tooltip: 'Last page',
+                    onPressed: page >= pageCount
+                        ? null
+                        : () => setState(() => _studentPage = pageCount),
+                    icon: const Icon(Icons.last_page),
+                  ),
+                ],
+              ),
+            );
+
         // On short screens (a phone held sideways) the search and filters scroll away with
         // the list, so the students get the whole height instead of a thin strip.
         // Students stay in a single-column list at every window size.
         // Rows are built lazily, since a school can have thousands of students.
         return LayoutBuilder(builder: (context, box) {
           const columns = 1;
-          final rows = (list.length + columns - 1) ~/ columns;
+          final rows = (pageStudents.length + columns - 1) ~/ columns;
           Widget rowAt(int r) {
             final start = r * columns;
-            final end = (start + columns).clamp(0, list.length);
+            final end = (start + columns).clamp(0, pageStudents.length);
             return FadeSlideIn(
               index: r,
               child: ResponsiveGrid.row(
-                  [for (final s in list.sublist(start, end)) card(s)], columns),
+                  [for (final s in pageStudents.sublist(start, end)) card(s)],
+                  columns),
             );
           }
 
-          final key = ValueKey('$status-$schoolYear-$gradeLevelId-$columns');
+          final key = ValueKey(
+              '$status-$schoolYear-${gradeLevelIds.join(',')}-$columns');
           if (MediaQuery.sizeOf(context).height < 560) {
             return CustomScrollView(
               key: key,
               slivers: [
                 SliverList.list(
                     children: [...header, const SizedBox(height: 10)]),
-                if (list.isEmpty)
+                if (filteredStudents.isEmpty)
                   SliverToBoxAdapter(child: empty)
                 else
                   SliverPadding(
@@ -447,6 +571,7 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                     sliver: SliverList.builder(
                         itemCount: rows, itemBuilder: (_, r) => rowAt(r)),
                   ),
+                SliverToBoxAdapter(child: pagination()),
               ],
             );
           }
@@ -455,7 +580,7 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
             children: [
               ...header,
               Expanded(
-                child: list.isEmpty
+                child: filteredStudents.isEmpty
                     ? Center(child: empty)
                     : ListView.builder(
                         key: key,
@@ -464,10 +589,17 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                         itemBuilder: (_, r) => rowAt(r),
                       ),
               ),
+              pagination(),
             ],
           );
         });
       },
+    );
+    if (!widget.standalone) return content;
+    return Scaffold(
+      appBar:
+          AppBar(title: const Text('Students'), leading: const BackButton()),
+      body: content,
     );
   }
 }

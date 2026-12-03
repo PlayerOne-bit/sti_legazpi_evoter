@@ -93,6 +93,8 @@ class DashboardPage extends StatelessWidget {
                     onClose: () => _close(context, e),
                   ),
               ]),
+            const SizedBox(height: 12),
+            const _ReceiptCheck(),
           ],
         );
       },
@@ -279,6 +281,30 @@ class _SeasonTimerCardState extends State<_SeasonTimerCard> {
             )
           else
             _countdown(),
+          if (_status == ElectionStatus.open) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                  child: Text('Live turnout',
+                      style: TextStyle(
+                          color: C.muted, fontWeight: FontWeight.w700))),
+              Text(
+                  '${e.votedCount} / ${e.eligibleCount}  ·  ${e.eligibleCount == 0 ? 0 : (e.votedCount * 100 / e.eligibleCount).round()}%',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: e.eligibleCount == 0
+                    ? 0
+                    : (e.votedCount / e.eligibleCount).clamp(0.0, 1.0),
+                minHeight: 8,
+                color: C.ok,
+                backgroundColor: C.okBg,
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           _info(Icons.play_circle_outline, 'Opens ${fmtDate(e.startDate)}'),
           _info(Icons.stop_circle_outlined, 'Closes ${fmtDate(e.endDate)}'),
@@ -295,6 +321,103 @@ class _SeasonTimerCardState extends State<_SeasonTimerCard> {
       ),
     );
   }
+}
+
+class _ReceiptCheck extends StatefulWidget {
+  const _ReceiptCheck();
+
+  @override
+  State<_ReceiptCheck> createState() => _ReceiptCheckState();
+}
+
+class _ReceiptCheckState extends State<_ReceiptCheck> {
+  final _reference = TextEditingController();
+  bool _loading = false;
+  String? _message;
+  bool? _valid;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final code = _reference.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      setState(() {
+        _valid = false;
+        _message = 'Enter a receipt reference number.';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+    try {
+      final result = await Api.get(
+          '/api/admin/receipts/validate?reference=${Uri.encodeQueryComponent(code)}');
+      if (!mounted) return;
+      setState(() {
+        _valid = result['valid'] == true;
+        _message = _valid == true
+            ? 'Verified: ballot recorded for ${result['club']} · S.Y. ${result['schoolYear']}.'
+            : 'No recorded vote matches this receipt reference.';
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _valid = false;
+          _message = e.message;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: cardBox(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Validate ballot receipt',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Check whether a receipt reference belongs to a recorded vote.',
+              style: TextStyle(color: C.muted)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+                child: TextField(
+              controller: _reference,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                  labelText: 'Reference number', hintText: 'XXXX-XXXX-XXXX'),
+              onSubmitted: (_) => _check(),
+            )),
+            const SizedBox(width: 10),
+            FilledButton.icon(
+              onPressed: _loading ? null : _check,
+              icon: _loading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.verified_outlined),
+              label: const Text('Check'),
+            ),
+          ]),
+          if (_message != null) ...[
+            const SizedBox(height: 10),
+            Text(_message!,
+                style: TextStyle(
+                    color: _valid == true ? C.ok : C.danger,
+                    fontWeight: FontWeight.w600)),
+          ],
+        ]),
+      );
 }
 
 class _Unit extends StatelessWidget {

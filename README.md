@@ -80,6 +80,12 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 2.0.1 · December 4, 2026
+- The Admins screen has a readable activity log with super-admin actions highlighted. Browse it 50 entries at a time.
+- Candidate management has colored party-list sections, candidate photo cards and collapsible position groups.
+- The dashboard shows live turnout for open seasons and can validate ballot receipt references.
+- Student lists opened from Voters are limited to that season's grade levels. Student Manager can filter more than one grade.
+
 ### 1.1.8 · December 3, 2026
 - The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.
 - The program **BSBA** is now **BSBAOM**, Bachelor of Science in Business Administration major in Operations Management. Students keep their program, and import files that still say BSBA are read as BSBAOM.

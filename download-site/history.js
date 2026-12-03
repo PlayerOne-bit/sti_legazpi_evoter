@@ -2,6 +2,18 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "2.0.1",
+    date: "December 4, 2026",
+    title: "Admin activity and candidate tools",
+    changes: [
+      "Review readable admin activity from the Admins screen, with super-admin actions highlighted.",
+      "Browse activity in pages of 50 entries so the log stays responsive as it grows.",
+      "Manage party lists and candidates together with colored sections, candidate photo cards, and collapsible positions.",
+      "See live turnout for open seasons and validate ballot receipt reference numbers from the dashboard.",
+      "Student lists opened from Voters stay focused on that season's grade levels; Student Manager supports filtering multiple grades."
+    ]
+  },
+  {
     versions: "1.1.9 – 2.0.0",
     date: "December 3, 2026",
     title: "Simultaneous elections and candidate groups",

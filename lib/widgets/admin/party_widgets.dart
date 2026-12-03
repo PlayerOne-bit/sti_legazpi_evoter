@@ -99,6 +99,10 @@ class PartyLogo extends StatelessWidget {
 }
 
 Future<void> showPartyEditor(BuildContext context, int partyId) async {
+  final initialParty =
+      state.partyLists.where((x) => x.id == partyId).firstOrNull;
+  if (initialParty == null) return;
+  final nameController = TextEditingController(text: initialParty.name);
   bool busy = false;
   String? error;
   await showDialog<void>(
@@ -164,6 +168,25 @@ Future<void> showPartyEditor(BuildContext context, int partyId) async {
                     const Text('Theme color',
                         style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 10),
+                    TextField(
+                      controller: nameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration:
+                          const InputDecoration(labelText: 'Party list name'),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: busy || nameController.text.trim().isEmpty
+                            ? null
+                            : () => run(() => state.renamePartyList(
+                                p.id, nameController.text)),
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Save name'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -226,6 +249,7 @@ Future<void> showPartyEditor(BuildContext context, int partyId) async {
       );
     }),
   );
+  nameController.dispose();
 }
 
 class _Swatch extends StatelessWidget {

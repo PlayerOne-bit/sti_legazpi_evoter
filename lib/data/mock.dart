@@ -652,6 +652,7 @@ class AppState extends ChangeNotifier {
       gradeLevel: gradeName(student.gradeLevelId),
       castAt: Api.now,
       choices: choices,
+      referenceCode: VoteReceipt.newReference(),
     );
   }
 
@@ -663,6 +664,7 @@ class AppState extends ChangeNotifier {
     final studentId = me?.id;
     try {
       await Api.post('/api/client/elections/$id/vote', {
+        'referenceCode': draft?.reference,
         'choices': [
           for (final e in selections.entries)
             {'positionId': e.key, 'candidateId': e.value},
@@ -790,6 +792,16 @@ class AppState extends ChangeNotifier {
   Future<String?> setPartyColor(int id, String? color) async {
     try {
       await Api.put('/api/admin/party-lists/$id/color', {'color': color});
+      await loadPartyLists();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<String?> renamePartyList(int id, String name) async {
+    try {
+      await Api.put('/api/admin/party-lists/$id', {'name': name.trim()});
       await loadPartyLists();
       return null;
     } on ApiException catch (e) {

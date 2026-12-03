@@ -399,7 +399,10 @@ class _RangeDialogState extends State<_RangeDialog> {
 
     Color textColor = C.ink;
     BoxDecoration? circle;
-    if (seasonCount > 0) {
+    if (isEdge && a != null) {
+      textColor = Colors.white;
+      circle = BoxDecoration(shape: BoxShape.circle, color: C.blue);
+    } else if (seasonCount > 0) {
       textColor = C.blue;
       circle = BoxDecoration(
         shape: BoxShape.circle,
@@ -407,9 +410,6 @@ class _RangeDialogState extends State<_RangeDialog> {
             alpha: (0.10 + seasonCount * 0.12).clamp(0.10, 0.65).toDouble()),
         border: Border.all(color: C.blue, width: 1.2),
       );
-    } else if (isEdge && a != null) {
-      textColor = Colors.white;
-      circle = BoxDecoration(shape: BoxShape.circle, color: C.blue);
     } else if (today) {
       circle = BoxDecoration(
         shape: BoxShape.circle,

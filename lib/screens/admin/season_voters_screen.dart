@@ -41,6 +41,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
   MailJob? _job;
   Timer? _poll;
   Timer? _countdown;
+  Timer? _dataPoll;
   DateTime _now = Api.now;
 
   @override
@@ -48,12 +49,16 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
     super.initState();
     _load();
     _checkJob();
+    _dataPoll = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted && !_loading) _load(clearNewPasswords: false);
+    });
   }
 
   @override
   void dispose() {
     _poll?.cancel();
     _countdown?.cancel();
+    _dataPoll?.cancel();
     super.dispose();
   }
 
@@ -362,7 +367,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
     );
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool clearNewPasswords = true}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -372,7 +377,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
       if (!mounted) return;
       setState(() {
         _data = d;
-        _newPasswords.clear();
+        if (clearNewPasswords) _newPasswords.clear();
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -788,7 +793,16 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
             tooltip: 'Student Manager',
             icon: const Icon(Icons.people_outline),
             onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const StudentManagerPage())),
+              MaterialPageRoute(
+                  builder: (_) => StudentManagerPage(
+                        standalone: true,
+                        initialGradeLevelIds: state.elections
+                                .where((e) => e.id == widget.electionId)
+                                .map((e) => e.levelIds)
+                                .firstOrNull ??
+                            const <int>{},
+                      )),
+            ),
           ),
           IconButton(
             tooltip: 'Export voter list with passwords',
@@ -800,11 +814,6 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                         strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.download),
             onPressed: _exporting || d == null ? null : _export,
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _load,
           ),
         ],
       ),

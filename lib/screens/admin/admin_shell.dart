@@ -8,7 +8,6 @@ import '../../widgets/centered_body.dart';
 import '../../widgets/loading_view.dart';
 import '../../widgets/logout_confirmation.dart';
 import '../auth.dart';
-import 'admin_log.dart';
 import 'admin_manager.dart';
 import 'dashboard.dart';
 import 'history_manager.dart';
@@ -31,7 +30,6 @@ class _AdminShellState extends State<AdminShell> {
     'Students',
     'History',
     'Admins',
-    'Admin log'
   ];
   static const pages = [
     DashboardPage(),
@@ -39,7 +37,6 @@ class _AdminShellState extends State<AdminShell> {
     StudentManagerPage(),
     HistoryManagerPage(),
     AdminManagerPage(),
-    AdminLogPage(),
   ];
 
   @override
@@ -110,11 +107,6 @@ class _AdminShellState extends State<AdminShell> {
             themeToggle: true,
             actions: [
               IconButton(
-                tooltip: 'Refresh',
-                icon: const Icon(Icons.refresh),
-                onPressed: state.refreshAdmin,
-              ),
-              IconButton(
                 tooltip: 'Sign out',
                 icon: const Icon(Icons.logout),
                 onPressed: _signOut,
@@ -151,10 +143,6 @@ class _AdminShellState extends State<AdminShell> {
                             icon: Icon(Icons.admin_panel_settings_outlined),
                             selectedIcon: Icon(Icons.admin_panel_settings),
                             label: Text('Admins')),
-                        NavigationRailDestination(
-                            icon: Icon(Icons.receipt_long_outlined),
-                            selectedIcon: Icon(Icons.receipt_long),
-                            label: Text('Admin log')),
                       ],
                     ),
                     VerticalDivider(width: 1, color: C.line),
@@ -201,10 +189,6 @@ class _AdminShellState extends State<AdminShell> {
                           icon: Icon(Icons.admin_panel_settings_outlined),
                           selectedIcon: Icon(Icons.admin_panel_settings),
                           label: 'Admins'),
-                      NavigationDestination(
-                          icon: Icon(Icons.receipt_long_outlined),
-                          selectedIcon: Icon(Icons.receipt_long),
-                          label: 'Admin log'),
                     ],
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../theme.dart';
@@ -13,20 +14,39 @@ class _AdminLogPageState extends State<AdminLogPage> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
+  Timer? _timer;
+  bool _fetching = false;
+  int _page = 1;
+  int _total = 0;
+  static const _pageSize = 50;
+  int get _pageCount => (_total / _pageSize).ceil().clamp(1, 1 << 30).toInt();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
+    if (_fetching) return;
+    _fetching = true;
     if (mounted) setState(() => _loading = true);
     try {
-      final rows = await Api.get('/api/admin/logs?limit=300') as List;
+      final result =
+          await Api.get('/api/admin/logs?page=$_page&pageSize=$_pageSize')
+              as Map;
+      final rows = result['items'] as List;
       if (!mounted) return;
       setState(() {
         _items = [for (final row in rows) Map<String, dynamic>.from(row)];
+        _total = result['total'] as int? ?? 0;
         _loading = false;
         _error = null;
       });
@@ -36,7 +56,15 @@ class _AdminLogPageState extends State<AdminLogPage> {
         _loading = false;
         _error = e.message;
       });
+    } finally {
+      _fetching = false;
     }
+  }
+
+  void _changePage(int page) {
+    if (_fetching || page < 1 || page > _pageCount || page == _page) return;
+    setState(() => _page = page);
+    _load();
   }
 
   String _when(dynamic value) {
@@ -59,11 +87,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
                 child: Text('Recent admin changes',
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w800)),
-              ),
-              IconButton(
-                tooltip: 'Refresh log',
-                onPressed: _loading ? null : _load,
-                icon: const Icon(Icons.refresh),
               ),
             ],
           ),
@@ -106,9 +129,12 @@ class _AdminLogPageState extends State<AdminLogPage> {
                             itemBuilder: (context, i) {
                               final row = _items[i];
                               final status = row['statusCode'] as int? ?? 0;
-                              final method = row['method']?.toString() ?? '';
-                              final path = row['path']?.toString() ?? '';
+                              final isSuper = row['isSuperAdmin'] == true;
+                              final description =
+                                  row['description']?.toString();
                               return ListTile(
+                                tileColor:
+                                    isSuper ? const Color(0xFFFFF3C4) : null,
                                 leading: CircleAvatar(
                                   backgroundColor:
                                       status >= 400 ? C.danger : C.tint,
@@ -121,7 +147,9 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                   ),
                                 ),
                                 title: Text(
-                                    '${row['adminUsername']}  ·  $method',
+                                    description?.isNotEmpty == true
+                                        ? description!
+                                        : '${row['adminUsername']} made an administrative change.',
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w800)),
                                 subtitle: Padding(
@@ -130,25 +158,57 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      SelectableText(path),
-                                      const SizedBox(height: 3),
                                       Text(_when(row['createdAt']),
                                           style: TextStyle(
                                               color: C.muted, fontSize: 12)),
                                     ],
                                   ),
                                 ),
-                                trailing: Text('$status',
-                                    style: TextStyle(
-                                        color:
-                                            status >= 400 ? C.danger : C.muted,
-                                        fontWeight: FontWeight.w700)),
-                                isThreeLine: true,
+                                trailing: status >= 400
+                                    ? Icon(Icons.error_outline, color: C.danger)
+                                    : null,
                               );
                             },
                           ),
           ),
         ),
+        if (_total > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Page $_page of $_pageCount  ·  $_total changes',
+                    style: TextStyle(color: C.muted, fontSize: 12),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'First page',
+                  onPressed: _page <= 1 ? null : () => _changePage(1),
+                  icon: const Icon(Icons.first_page),
+                ),
+                IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: _page <= 1 ? null : () => _changePage(_page - 1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: 'Next page',
+                  onPressed:
+                      _page >= _pageCount ? null : () => _changePage(_page + 1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+                IconButton(
+                  tooltip: 'Last page',
+                  onPressed: _page >= _pageCount
+                      ? null
+                      : () => _changePage(_pageCount),
+                  icon: const Icon(Icons.last_page),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

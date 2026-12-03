@@ -11,6 +11,7 @@ import '../../data/candidate_images.dart';
 import '../../data/mock.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/candidate_avatar.dart';
+import '../../widgets/client/candidate_card.dart';
 import '../../widgets/admin/form_dialog.dart';
 import '../../widgets/admin/party_widgets.dart';
 import '../../theme.dart';
@@ -27,11 +28,24 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   static const _positionTypesKey = 'admin_saved_position_types_v1';
   int? _busyId;
   bool _loading = true;
+  Timer? _candidateRefresh;
+  final Set<String> _createdPartyNames = {};
+  final Set<int> _collapsedPositions = {};
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _candidateRefresh = Timer.periodic(const Duration(seconds: 10), (_) async {
+      await state.loadAdminCandidates(widget.election.id);
+      await state.loadPartyLists(notify: false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _candidateRefresh?.cancel();
+    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -84,6 +98,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
     if (value == null || value.trim().isEmpty) return;
     try {
       await state.ensurePartyList(value);
+      if (mounted) setState(() => _createdPartyNames.add(value.trim()));
       _snack('${value.trim()} is ready to use.');
     } on ApiException catch (e) {
       _snack(e.message);
@@ -824,38 +839,6 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
     if (err != null) _snack(err);
   }
 
-  Widget _avatar(Candidate c, int electionId, bool editable) {
-    final avatar = Stack(
-      children: [
-        CandidateAvatar(candidate: c, radius: 28),
-        if (_busyId == c.id)
-          const Positioned.fill(
-            child: CircularProgressIndicator(strokeWidth: 3),
-          )
-        else if (editable)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(color: C.blue, shape: BoxShape.circle),
-              child:
-                  const Icon(Icons.camera_alt, size: 12, color: Colors.white),
-            ),
-          ),
-      ],
-    );
-    if (!editable) return avatar;
-    return Tooltip(
-      message: c.imageUrl == null ? 'Add photo' : 'Change photo',
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: _busyId == null ? () => _photo(c, electionId) : null,
-        child: avatar,
-      ),
-    );
-  }
-
   Widget _header(Election e, bool editable) {
     final total = state.adminCandidates.length;
     final positions = state.adminPositions.length;
@@ -944,6 +927,21 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800)),
               ),
+              IconButton(
+                tooltip: _collapsedPositions.contains(p.id)
+                    ? 'Show position candidates'
+                    : 'Hide position candidates',
+                onPressed: () => setState(() {
+                  if (!_collapsedPositions.add(p.id)) {
+                    _collapsedPositions.remove(p.id);
+                  }
+                }),
+                icon: AnimatedRotation(
+                  turns: _collapsedPositions.contains(p.id) ? 0 : 0.5,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more),
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
@@ -985,9 +983,20 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                 const SizedBox(width: 6),
             ],
           ),
-          const SizedBox(height: 6),
-          for (final partyName in _partyNames(list))
-            _partySection(partyName, list, p, e, editable),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeInOutCubic,
+            child: _collapsedPositions.contains(p.id)
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 6),
+                      for (final partyName in _partyNames(list))
+                        _partySection(partyName, list, p, e, editable),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
@@ -996,7 +1005,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   List<String> _partyNames(List<Candidate> candidates) {
     final names = <String>{
       independent,
-      ...state.partyLists.map((p) => p.name),
+      ..._createdPartyNames,
       ...candidates
           .map((c) => partyLabel(c.partyList))
           .where((name) => !isIndependent(name)),
@@ -1024,13 +1033,24 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
       margin: const EdgeInsets.only(top: 8, bottom: 4),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: C.surface2,
+        color: color.withValues(alpha: isIndependent(name) ? 0.08 : 0.18),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isIndependent(name) && editable) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _addPartyList,
+                icon: const Icon(Icons.add),
+                label: const Text('Add party list'),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Row(
             children: [
               PartyLogo(
@@ -1054,18 +1074,32 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                   },
                   icon: const Icon(Icons.palette_outlined),
                 ),
-              if (editable)
-                TextButton.icon(
-                  onPressed: () => _candidateForm(context, e.id,
-                      positionId: p.id, partyList: name),
-                  icon: const Icon(Icons.person_add_alt_1, size: 18),
-                  label: const Text('Add candidate'),
-                  style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8)),
-                ),
             ],
           ),
+          if (editable)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: InkWell(
+                onTap: () => _candidateForm(context, e.id,
+                    positionId: p.id, partyList: name),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: C.tint.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: C.blue.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(children: [
+                    Icon(Icons.add_circle_outline, color: C.blue),
+                    SizedBox(height: 3),
+                    Text('Add Candidate',
+                        style: TextStyle(
+                            color: C.blue, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
           if (members.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
@@ -1089,81 +1123,119 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
       if (c.studentNum.isNotEmpty) c.studentNum,
       if (c.section.isNotEmpty) 'Section ${c.section}',
     ].join('  ·  ');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8, right: 6),
-      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-      decoration: BoxDecoration(
-        color: C.surface2,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: C.line),
-      ),
-      child: Row(
-        children: [
-          _avatar(c, e.id, editable),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return InkWell(
+      onTap: () => showCandidateCard(context, c,
+          position: state.adminPositions
+              .where((position) => position.id == c.positionId)
+              .firstOrNull
+              ?.title),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8, right: 6),
+        padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+        decoration: BoxDecoration(
+          color: C.surface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: C.line),
+        ),
+        child: Row(
+          children: [
+            Stack(
               children: [
-                Text(c.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(details,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: C.muted, fontSize: 13)),
-                if (c.motto.isNotEmpty)
-                  Text('"${c.motto}"',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: C.muted,
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: CandidateAvatar(candidate: c, radius: 44),
+                ),
+                if (editable)
+                  Positioned(
+                    right: 1,
+                    top: 1,
+                    child: Material(
+                      color: C.surface.withValues(alpha: 0.92),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Edit candidate image',
+                        onPressed:
+                            _busyId == null ? () => _photo(c, e.id) : null,
+                        icon: _busyId == c.id
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.edit_outlined, size: 17),
+                      ),
+                    ),
+                  ),
               ],
             ),
-          ),
-          if (editable)
-            PopupMenuButton<String>(
-              tooltip: 'Options',
-              onSelected: (v) {
-                switch (v) {
-                  case 'photo':
-                    _photo(c, e.id);
-                  case 'clear':
-                    _removePhoto(c, e.id);
-                  case 'remove':
-                    _remove(c, e.id);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: 'photo',
-                    child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.photo_camera_outlined),
-                        title: Text(c.imageUrl == null
-                            ? 'Add photo'
-                            : 'Change photo'))),
-                if (c.imageUrl != null)
-                  const PopupMenuItem(
-                      value: 'clear',
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: C.muted, fontSize: 13)),
+                  if (c.motto.isNotEmpty)
+                    Text('"${c.motto}"',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: C.muted,
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic)),
+                ],
+              ),
+            ),
+            if (editable)
+              PopupMenuButton<String>(
+                tooltip: 'Options',
+                onSelected: (v) {
+                  switch (v) {
+                    case 'photo':
+                      _photo(c, e.id);
+                    case 'clear':
+                      _removePhoto(c, e.id);
+                    case 'remove':
+                      _remove(c, e.id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: 'photo',
                       child: ListTile(
                           dense: true,
-                          leading: Icon(Icons.hide_image_outlined),
-                          title: Text('Remove photo'))),
-                PopupMenuItem(
-                    value: 'remove',
-                    child: ListTile(
-                        dense: true,
-                        leading:
-                            Icon(Icons.person_remove_outlined, color: C.danger),
-                        title: Text('Remove candidate',
-                            style: TextStyle(color: C.danger)))),
-              ],
-            ),
-        ],
+                          leading: const Icon(Icons.photo_camera_outlined),
+                          title: Text(c.imageUrl == null
+                              ? 'Add photo'
+                              : 'Change photo'))),
+                  if (c.imageUrl != null)
+                    const PopupMenuItem(
+                        value: 'clear',
+                        child: ListTile(
+                            dense: true,
+                            leading: Icon(Icons.hide_image_outlined),
+                            title: Text('Remove photo'))),
+                  PopupMenuItem(
+                      value: 'remove',
+                      child: ListTile(
+                          dense: true,
+                          leading: Icon(Icons.person_remove_outlined,
+                              color: C.danger),
+                          title: Text('Remove candidate',
+                              style: TextStyle(color: C.danger)))),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1180,19 +1252,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
           appBar: BrandAppBar(
             title: const Text('Candidates',
                 style: TextStyle(fontWeight: FontWeight.w800)),
-            actions: [
-              if (e.status == ElectionStatus.upcoming)
-                IconButton(
-                  tooltip: 'Add party list',
-                  icon: const Icon(Icons.flag_outlined),
-                  onPressed: _addPartyList,
-                ),
-              IconButton(
-                tooltip: 'Refresh',
-                icon: const Icon(Icons.refresh),
-                onPressed: _loading ? null : _reload,
-              ),
-            ],
+            actions: [],
           ),
           body: CenteredBody(
             maxWidth: 1100,
