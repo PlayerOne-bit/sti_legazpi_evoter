@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
@@ -22,6 +24,7 @@ class SeasonCandidatesScreen extends StatefulWidget {
 }
 
 class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
+  static const _positionTypesKey = 'admin_saved_position_types_v1';
   int? _busyId;
   bool _loading = true;
 
@@ -50,6 +53,41 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _addPartyList() async {
+    final name = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add party list'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: name,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Party list name'),
+            onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, name.text.trim()),
+              child: const Text('Add party list')),
+        ],
+      ),
+    );
+    name.dispose();
+    if (value == null || value.trim().isEmpty) return;
+    try {
+      await state.ensurePartyList(value);
+      _snack('${value.trim()} is ready to use.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
   }
 
   Future<void> _photo(Candidate c, int electionId) async {
@@ -83,6 +121,164 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   }
 
   String _rankTitle(Position p) => '${p.displayOrder} - ${p.title}';
+
+  Future<List<Map<String, dynamic>>> _readPositionTypes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_positionTypesKey);
+    if (raw == null) return [];
+    try {
+      final decoded = jsonDecode(raw) as List;
+      return [
+        for (final item in decoded)
+          if (item is Map)
+            {
+              'name': item['name']?.toString() ?? '',
+              'positions': (item['positions'] as List? ?? const [])
+                  .map((x) => x.toString())
+                  .toList(),
+            }
+      ];
+    } on Object {
+      return [];
+    }
+  }
+
+  Future<void> _savePositionType() async {
+    final titles = [...state.adminPositions]
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    if (titles.isEmpty) {
+      _snack('Add at least one position before saving a position type.');
+      return;
+    }
+    final name = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save position type'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: name,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Name this set'),
+            onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, name.text.trim()),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    name.dispose();
+    if (value == null || value.isEmpty) return;
+    final templates = await _readPositionTypes();
+    final preset = {
+      'name': value,
+      'positions': [for (final p in titles) p.title],
+    };
+    final index = templates.indexWhere(
+        (x) => x['name'].toString().toLowerCase() == value.toLowerCase());
+    if (index < 0) {
+      templates.add(preset);
+    } else {
+      templates[index] = preset;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_positionTypesKey, jsonEncode(templates));
+    _snack('Saved position type "$value" on this device.');
+  }
+
+  Future<void> _applyPositionType(
+      int electionId, Map<String, dynamic> preset) async {
+    final titles = (preset['positions'] as List).cast<String>();
+    final existing =
+        state.adminPositions.map((p) => p.title.trim().toLowerCase()).toSet();
+    var rank = state.adminPositions.length;
+    for (final title in titles) {
+      final clean = title.trim();
+      if (clean.isEmpty || existing.contains(clean.toLowerCase())) continue;
+      final error = await state.addPosition(electionId, clean, ++rank);
+      if (error != null) {
+        _snack(error);
+        return;
+      }
+      existing.add(clean.toLowerCase());
+    }
+    _snack('Loaded position type "${preset['name']}".');
+  }
+
+  Future<void> _managePositionTypes(int electionId) async {
+    var templates = await _readPositionTypes();
+    if (!mounted) return;
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Text('Saved position types'),
+          content: SizedBox(
+            width: 480,
+            child: templates.isEmpty
+                ? Text('No saved sets yet.', style: TextStyle(color: C.muted))
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (var i = 0; i < templates.length; i++)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(templates[i]['name']),
+                          subtitle: Text(
+                              (templates[i]['positions'] as List).join(' · ')),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Load into this season',
+                                icon: const Icon(Icons.download_outlined),
+                                onPressed: () =>
+                                    Navigator.pop(ctx, templates[i]),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete saved type',
+                                icon:
+                                    Icon(Icons.delete_outline, color: C.danger),
+                                onPressed: () async {
+                                  templates.removeAt(i);
+                                  final prefs =
+                                      await SharedPreferences.getInstance();
+                                  await prefs.setString(
+                                      _positionTypesKey, jsonEncode(templates));
+                                  setS(() {});
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+            FilledButton.icon(
+              onPressed: () async {
+                await _savePositionType();
+                templates = await _readPositionTypes();
+                if (ctx.mounted) setS(() {});
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save current positions'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null) await _applyPositionType(electionId, selected);
+  }
 
   Future<void> _positionDialog(int electionId, {Position? existing}) async {
     final titleCtl = TextEditingController(text: existing?.title ?? '');
@@ -220,16 +416,9 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
   /// On a window or a phone held sideways the photo sits to the left of the fields;
   /// on a phone held upright it sits above them.
   Future<void> _candidateForm(BuildContext context, int electionId,
-      {int? positionId}) async {
+      {required int positionId, String partyList = independent}) async {
     final search = TextEditingController();
-    final party = TextEditingController();
     final motto = TextEditingController();
-    // -1 stands for "New position": the position is created together with the candidate.
-    const newPos = -1;
-    int? pos = positionId ??
-        (state.adminPositions.isEmpty ? newPos : state.adminPositions.first.id);
-    final newTitle = TextEditingController();
-    int newRank = state.adminPositions.length + 1;
     final taken = {for (final c in state.adminCandidates) c.studentNum};
 
     Student? picked;
@@ -261,7 +450,8 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
             debounce = Timer(const Duration(milliseconds: 300), () async {
               final mine = ++ticket;
               try {
-                final r = await state.searchStudents(text, limit: 6);
+                final r = await state.searchStudents(text,
+                    limit: 6, electionId: electionId);
                 if (mine != ticket || !ctx.mounted) return;
                 setS(() {
                   results = r;
@@ -476,171 +666,16 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                 ),
             ],
             const SizedBox(height: 12),
-            Autocomplete<PartyList>(
-              initialValue: TextEditingValue(text: party.text),
-              displayStringForOption: (o) => o.name,
-              optionsBuilder: (v) {
-                final q = v.text.trim().toLowerCase();
-                return [
-                  PartyList(0, independent, null),
-                  ...state.partyLists,
-                ].where((o) => q.isEmpty || o.name.toLowerCase().contains(q));
-              },
-              onSelected: (o) => setS(() {
-                party.text = o.name;
-                error = null;
-              }),
-              fieldViewBuilder: (context, ctl, focus, onSubmit) => TextField(
-                controller: ctl,
-                focusNode: focus,
-                enabled: !saving,
-                onChanged: (v) => setS(() {
-                  party.text = v;
-                  error = null;
-                }),
-                decoration: const InputDecoration(
-                  labelText: 'Party list',
-                  hintText: 'Search or type a new one',
-                  helperText:
-                      'Leave empty or pick Independent for no party list.',
-                  prefixIcon: Icon(Icons.flag_outlined),
-                ),
-              ),
-              optionsViewBuilder: (context, onPick, options) => Align(
-                alignment: Alignment.topLeft,
-                child: Material(
-                  elevation: 6,
-                  color: C.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxHeight: 260, maxWidth: 380),
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      shrinkWrap: true,
-                      children: [
-                        for (final o in options)
-                          ListTile(
-                            dense: true,
-                            leading: o.id == 0
-                                ? CircleAvatar(
-                                    radius: 14,
-                                    backgroundColor: C.surface2,
-                                    child: Icon(Icons.person_outline,
-                                        size: 16, color: C.muted))
-                                : PartyLogo.of(o, radius: 14),
-                            title: Text(o.name),
-                            subtitle: pos != null &&
-                                    _partyHolder(pos!, o.name) != null
-                                ? Text('Has a candidate for this position',
-                                    style: TextStyle(
-                                        color: C.warnFg, fontSize: 11))
-                                : null,
-                            onTap: () => onPick(o),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: pos,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Position'),
-              items: [
-                DropdownMenuItem(
-                  value: newPos,
-                  child: Row(
-                    children: [
-                      Icon(Icons.add, size: 18, color: C.blue),
-                      const SizedBox(width: 6),
-                      Text('New position',
-                          style: TextStyle(
-                              color: C.blue, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-                for (final p in state.adminPositions)
-                  DropdownMenuItem(
-                    value: p.id,
-                    child: Text(
-                      _partyHolder(p.id, party.text) == null
-                          ? _rankTitle(p)
-                          : '${_rankTitle(p)}  (${party.text.trim()} has one)',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: _partyHolder(p.id, party.text) == null
-                              ? null
-                              : C.muted),
-                    ),
-                  ),
-              ],
-              onChanged: saving
-                  ? null
-                  : (v) => setS(() {
-                        pos = v;
-                        error = null;
-                      }),
-            ),
-            if (pos == newPos) ...[
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 88,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: newRank,
-                      decoration: const InputDecoration(labelText: 'Rank'),
-                      items: [
-                        for (var i = 1;
-                            i <= state.adminPositions.length + 1;
-                            i++)
-                          DropdownMenuItem(value: i, child: Text('$i')),
-                      ],
-                      onChanged:
-                          saving ? null : (v) => setS(() => newRank = v!),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: newTitle,
-                      enabled: !saving,
-                      textCapitalization: TextCapitalization.words,
-                      onChanged: (_) => setS(() => error = null),
-                      decoration: const InputDecoration(
-                          labelText: 'Position title',
-                          hintText: 'For example President'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                  'Rank 1 is shown first on the ballot. Other positions move down to make room.',
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.how_to_vote_outlined, color: C.blue),
+              title: Text(state.adminPositions
+                  .firstWhere((p) => p.id == positionId,
+                      orElse: () => Position(positionId, 'Position', 1))
+                  .title),
+              subtitle: Text('Position selected on the Candidates screen',
                   style: TextStyle(color: C.muted, fontSize: 12)),
-            ],
-            if (pos != null &&
-                pos != newPos &&
-                _partyHolder(pos!, party.text) != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 16, color: C.warnFg),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                          '${party.text.trim()} already has ${_partyHolder(pos!, party.text)!.name} for this position. '
-                          'A party list can have only one candidate per position.',
-                          style: TextStyle(color: C.warnFg, fontSize: 12.5)),
-                    ),
-                  ],
-                ),
-              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: motto,
@@ -655,53 +690,23 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
               setS(() => error = 'Search and choose a student.');
               return;
             }
-            if (pos == null) {
-              setS(() => error = 'Choose a position.');
-              return;
-            }
-            if (pos == newPos && newTitle.text.trim().isEmpty) {
-              setS(() => error = 'Enter the new position title.');
-              return;
-            }
-            final holder =
-                pos == newPos ? null : _partyHolder(pos!, party.text);
+            final holder = isIndependent(partyList)
+                ? null
+                : _partyHolder(positionId, partyList);
             if (holder != null) {
               setS(() => error =
-                  '${party.text.trim()} already has ${holder.name} for this position.');
+                  '$partyList already has ${holder.name} for this position.');
               return;
             }
             setS(() {
               saving = true;
               error = null;
             });
-            if (pos == newPos) {
-              final title = newTitle.text.trim();
-              final posErr =
-                  await state.addPosition(electionId, title, newRank);
-              if (!ctx.mounted) return;
-              if (posErr != null) {
-                setS(() {
-                  saving = false;
-                  error = posErr;
-                });
-                return;
-              }
-              // Keep the new position picked, so a retry does not create it twice.
-              final made = state.adminPositions.where(
-                  (p) => p.title.trim().toLowerCase() == title.toLowerCase());
-              final found = made.isNotEmpty
-                  ? made.first
-                  : state.adminPositions
-                      .firstWhere((p) => p.displayOrder == newRank);
-              setS(() => pos = found.id);
-            }
-            final partyText =
-                isIndependent(party.text) ? '' : party.text.trim();
             final err = await state.addCandidateFor(
               electionId: electionId,
               studentId: picked!.id,
-              positionId: pos!,
-              partyList: partyText,
+              positionId: positionId,
+              partyList: isIndependent(partyList) ? '' : partyList.trim(),
               motto: motto.text,
             );
             if (err != null) {
@@ -790,9 +795,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
     );
 
     debounce?.cancel();
-    newTitle.dispose();
     search.dispose();
-    party.dispose();
     motto.dispose();
     if (notice != null) _snack(notice!);
   }
@@ -956,12 +959,6 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                         color: list.isEmpty ? C.warnFg : C.blue)),
               ),
               if (editable) ...[
-                IconButton(
-                  tooltip: 'Add a ${p.title} candidate',
-                  icon: Icon(Icons.person_add_alt_1, color: C.blue),
-                  onPressed: () =>
-                      _candidateForm(context, e.id, positionId: p.id),
-                ),
                 PopupMenuButton<String>(
                   tooltip: 'Position options',
                   onSelected: (v) => v == 'edit'
@@ -989,18 +986,99 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          if (list.isEmpty)
+          for (final partyName in _partyNames(list))
+            _partySection(partyName, list, p, e, editable),
+        ],
+      ),
+    );
+  }
+
+  List<String> _partyNames(List<Candidate> candidates) {
+    final names = <String>{
+      independent,
+      ...state.partyLists.map((p) => p.name),
+      ...candidates
+          .map((c) => partyLabel(c.partyList))
+          .where((name) => !isIndependent(name)),
+    };
+    return names.toList()
+      ..sort((a, b) {
+        if (isIndependent(a)) return isIndependent(b) ? 0 : -1;
+        if (isIndependent(b)) return 1;
+        return a.toLowerCase().compareTo(b.toLowerCase());
+      });
+  }
+
+  Widget _partySection(String name, List<Candidate> candidates, Position p,
+      Election e, bool editable) {
+    final party = state.partyLists
+        .where((x) => x.name.trim().toLowerCase() == name.toLowerCase())
+        .firstOrNull;
+    final color = partyColor(party?.id, party?.color);
+    final members = candidates
+        .where((c) => isIndependent(name)
+            ? isIndependent(c.partyList)
+            : c.partyList.trim().toLowerCase() == name.toLowerCase())
+        .toList();
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: C.surface2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              PartyLogo(
+                  name: name,
+                  logoUrl: party?.logoUrl,
+                  color: color,
+                  radius: 17),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(name,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              Text('${members.length}', style: TextStyle(color: C.muted)),
+              if (editable && party != null)
+                IconButton(
+                  tooltip: 'Edit party list image and color',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await showPartyEditor(context, party.id);
+                    await state.loadPartyLists();
+                  },
+                  icon: const Icon(Icons.palette_outlined),
+                ),
+              if (editable)
+                TextButton.icon(
+                  onPressed: () => _candidateForm(context, e.id,
+                      positionId: p.id, partyList: name),
+                  icon: const Icon(Icons.person_add_alt_1, size: 18),
+                  label: const Text('Add candidate'),
+                  style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8)),
+                ),
+            ],
+          ),
+          if (members.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(0, 2, 6, 6),
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
               child: Text(
                   editable
-                      ? 'No candidates yet. Use the add button to pick a student.'
+                      ? 'No candidates in this party list yet.'
                       : 'No candidates.',
-                  style: TextStyle(color: C.muted, fontSize: 13)),
-            ),
-          ResponsiveGrid(
-              minItemWidth: 320,
-              children: [for (final c in list) _candidateTile(c, e, editable)]),
+                  style: TextStyle(color: C.muted, fontSize: 12.5)),
+            )
+          else
+            ResponsiveGrid(minItemWidth: 320, children: [
+              for (final c in members) _candidateTile(c, e, editable)
+            ]),
         ],
       ),
     );
@@ -1008,8 +1086,8 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
 
   Widget _candidateTile(Candidate c, Election e, bool editable) {
     final details = [
-      c.studentNum,
-      partyLabel(c.partyList),
+      if (c.studentNum.isNotEmpty) c.studentNum,
+      if (c.section.isNotEmpty) 'Section ${c.section}',
     ].join('  ·  ');
     return Container(
       margin: const EdgeInsets.only(bottom: 8, right: 6),
@@ -1103,6 +1181,12 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
             title: const Text('Candidates',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
+              if (e.status == ElectionStatus.upcoming)
+                IconButton(
+                  tooltip: 'Add party list',
+                  icon: const Icon(Icons.flag_outlined),
+                  onPressed: _addPartyList,
+                ),
               IconButton(
                 tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh),
@@ -1110,13 +1194,6 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
               ),
             ],
           ),
-          floatingActionButton: editable && ready
-              ? FloatingActionButton.extended(
-                  onPressed: () => _candidateForm(context, e.id),
-                  icon: const Icon(Icons.person_add),
-                  label: const Text('Add candidate'),
-                )
-              : null,
           body: CenteredBody(
             maxWidth: 1100,
             child: StaggerListView(
@@ -1145,6 +1222,18 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: C.muted, fontSize: 12)),
                         ),
+                        if (editable)
+                          IconButton(
+                            tooltip: 'Save or load position types',
+                            onPressed: () => _managePositionTypes(e.id),
+                            icon: const Icon(Icons.library_add_check_outlined),
+                          ),
+                        if (editable)
+                          TextButton.icon(
+                            onPressed: () => _positionDialog(e.id),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add position'),
+                          ),
                       ],
                     ),
                   ),
@@ -1153,7 +1242,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                       padding: const EdgeInsets.all(20),
                       child: Text(
                           editable
-                              ? 'No positions yet. Tap Add candidate and choose New position, for example President.'
+                              ? 'No positions yet. Add a position to start organizing candidates.'
                               : 'This season has no positions.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: C.muted)),

@@ -12,7 +12,7 @@ class SeasonRange {
 
 /// Picks a season's first and last voting day on one calendar, then the opening and closing time.
 /// The chosen days are joined by a blue band with the first and last day circled in blue.
-/// Days used by other seasons ([others]) are circled in red and cannot be picked or crossed.
+/// Days used by other seasons ([others]) show a darker indicator and remain selectable.
 /// With [startLocked] (a season already open) only the closing day and time can change.
 Future<SeasonRange?> showSeasonRangePicker(
   BuildContext context, {
@@ -35,14 +35,14 @@ Future<SeasonRange?> showSeasonRangePicker(
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Every calendar day touched by another season, with that season's name.
-Map<DateTime, String> _takenDays(Iterable<Election> others) {
-  final map = <DateTime, String>{};
+Map<DateTime, int> _takenDays(Iterable<Election> others) {
+  final map = <DateTime, int>{};
   for (final e in others) {
     var d = _day(e.startDate);
     // A season closing exactly at midnight does not use the next day.
     final last = _day(e.endDate.subtract(const Duration(microseconds: 1)));
     while (!d.isAfter(last)) {
-      map[d] = '${e.club} ${e.schoolYear}';
+      map[d] = (map[d] ?? 0) + 1;
       d = DateTime(d.year, d.month, d.day + 1);
     }
   }
@@ -67,7 +67,7 @@ const _monthNames = [
 class _RangeDialog extends StatefulWidget {
   final DateTime start;
   final DateTime end;
-  final Map<DateTime, String> taken;
+  final Map<DateTime, int> taken;
   final bool startLocked;
 
   const _RangeDialog({
@@ -89,41 +89,19 @@ class _RangeDialogState extends State<_RangeDialog> {
   late DateTime _month = DateTime(widget.start.year, widget.start.month);
   DateTime? _hover;
   String? _error;
+  bool _invalidEndSelection = false;
 
   DateTime get _today => _day(Api.now);
 
-  @override
-  void initState() {
-    super.initState();
-    // Seasons saved before this picker may sit on a day another season now uses; start clean then.
-    if (!widget.startLocked && _crossesTaken(_first!, _last!) != null) {
-      _first = null;
-      _last = null;
-      _month = DateTime(_today.year, _today.month);
-    }
-  }
-
   bool _isPast(DateTime d) => d.isBefore(_today);
-
-  /// The first taken day between [a] and [b] (inclusive), if any.
-  DateTime? _crossesTaken(DateTime a, DateTime b) {
-    var d = a;
-    while (!d.isAfter(b)) {
-      if (widget.taken.containsKey(d)) return d;
-      d = DateTime(d.year, d.month, d.day + 1);
-    }
-    return null;
-  }
 
   void _tap(DateTime d) {
     setState(() {
       _error = null;
       if (widget.startLocked) {
-        final clash = _crossesTaken(_first!, d);
+        _invalidEndSelection = false;
         if (d.isBefore(_first!)) {
           _error = 'The closing day cannot be before the opening day.';
-        } else if (clash != null) {
-          _error = 'The dates would run into ${widget.taken[clash]}.';
         } else {
           _last = d;
         }
@@ -132,15 +110,11 @@ class _RangeDialogState extends State<_RangeDialog> {
       if (_first == null || _last != null || d.isBefore(_first!)) {
         _first = d;
         _last = null;
-        return;
-      }
-      final clash = _crossesTaken(_first!, d);
-      if (clash != null) {
-        _error =
-            'The dates would run into ${widget.taken[clash]}. Pick days that are not circled in red.';
+        _invalidEndSelection = false;
         return;
       }
       _last = d;
+      _invalidEndSelection = false;
     });
   }
 
@@ -155,6 +129,14 @@ class _RangeDialogState extends State<_RangeDialog> {
       ? null
       : DateTime(
           _last!.year, _last!.month, _last!.day, _closes.hour, _closes.minute);
+
+  bool get _sameDay => _first != null && _last != null && _first == _last;
+
+  bool get _endTimeInvalid =>
+      _invalidEndSelection ||
+      (_sameDay &&
+          (_closes.hour * 60 + _closes.minute) <=
+              (_opens.hour * 60 + _opens.minute));
 
   void _done() {
     final s = _startValue, e = _endValue;
@@ -173,14 +155,46 @@ class _RangeDialogState extends State<_RangeDialog> {
 
   Future<void> _pickTime(bool opening) async {
     final t = await showTimePicker(
-        context: context, initialTime: opening ? _opens : _closes);
+      context: context,
+      initialTime: opening ? _opens : _closes,
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
+              primary: C.blue,
+              onPrimary: Colors.white,
+            ),
+            timePickerTheme: TimePickerThemeData(
+              hourMinuteColor: C.tint,
+              hourMinuteTextColor: C.blue,
+              dayPeriodColor: C.tint,
+              dayPeriodTextColor: C.blue,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
     if (t == null) return;
     setState(() {
       _error = null;
       if (opening) {
         _opens = t;
+        _invalidEndSelection = _sameDay &&
+            (_closes.hour * 60 + _closes.minute) <= (t.hour * 60 + t.minute);
+        if (_invalidEndSelection) {
+          _error = 'On the same day, closing time must be after opening time.';
+        }
       } else {
+        if (_sameDay &&
+            (t.hour * 60 + t.minute) <= (_opens.hour * 60 + _opens.minute)) {
+          _invalidEndSelection = true;
+          _error = 'On the same day, closing time must be after opening time.';
+          return;
+        }
         _closes = t;
+        _invalidEndSelection = false;
       }
     });
   }
@@ -233,6 +247,7 @@ class _RangeDialogState extends State<_RangeDialog> {
                       icon: Icons.play_circle_outline,
                       label: 'Opens',
                       time: _opens,
+                      invalid: false,
                       onTap: widget.startLocked ? null : () => _pickTime(true),
                     ),
                   ),
@@ -242,6 +257,7 @@ class _RangeDialogState extends State<_RangeDialog> {
                       icon: Icons.stop_circle_outlined,
                       label: 'Closes',
                       time: _closes,
+                      invalid: _endTimeInvalid,
                       onTap: () => _pickTime(false),
                     ),
                   ),
@@ -341,10 +357,10 @@ class _RangeDialogState extends State<_RangeDialog> {
       int dayNum, int daysInMonth, int column, DateTime? a, DateTime? b) {
     if (dayNum < 1 || dayNum > daysInMonth) return const SizedBox(height: 44);
     final d = DateTime(_month.year, _month.month, dayNum);
-    final takenBy = widget.taken[d];
+    final seasonCount = widget.taken[d] ?? 0;
     final past = _isPast(d);
     final lockedStart = widget.startLocked && d.isBefore(_first!);
-    final disabled = takenBy != null || past || lockedStart;
+    final disabled = past || lockedStart;
 
     final inRange = a != null && b != null && !d.isBefore(a) && !d.isAfter(b);
     final isEdge = d == a || d == b;
@@ -383,12 +399,13 @@ class _RangeDialogState extends State<_RangeDialog> {
 
     Color textColor = C.ink;
     BoxDecoration? circle;
-    if (takenBy != null) {
-      textColor = C.danger;
+    if (seasonCount > 0) {
+      textColor = C.blue;
       circle = BoxDecoration(
         shape: BoxShape.circle,
-        color: C.danger.withValues(alpha: 0.10),
-        border: Border.all(color: C.danger, width: 1.6),
+        color: C.blue.withValues(
+            alpha: (0.10 + seasonCount * 0.12).clamp(0.10, 0.65).toDouble()),
+        border: Border.all(color: C.blue, width: 1.2),
       );
     } else if (isEdge && a != null) {
       textColor = Colors.white;
@@ -416,11 +433,9 @@ class _RangeDialogState extends State<_RangeDialog> {
               '$dayNum',
               style: TextStyle(
                 color: textColor,
-                fontWeight: isEdge || takenBy != null
+                fontWeight: isEdge || seasonCount > 0
                     ? FontWeight.w800
                     : FontWeight.w500,
-                decoration: takenBy != null ? TextDecoration.lineThrough : null,
-                decorationColor: C.danger,
               ),
             ),
           ),
@@ -440,9 +455,12 @@ class _RangeDialogState extends State<_RangeDialog> {
       ),
     );
 
-    return takenBy == null
+    return seasonCount == 0
         ? cell
-        : Tooltip(message: 'Taken by $takenBy', child: cell);
+        : Tooltip(
+            message:
+                '$seasonCount voting season${seasonCount == 1 ? '' : 's'} scheduled',
+            child: cell);
   }
 
   Widget _legend() => Wrap(
@@ -456,10 +474,10 @@ class _RangeDialogState extends State<_RangeDialog> {
           _legendItem(
             BoxDecoration(
               shape: BoxShape.circle,
-              color: C.danger.withValues(alpha: 0.10),
-              border: Border.all(color: C.danger, width: 1.6),
+              color: C.blue.withValues(alpha: 0.34),
+              border: Border.all(color: C.blue, width: 1.2),
             ),
-            'Taken by another season',
+            'Other seasons (darker means more)',
           ),
         ],
       );
@@ -477,10 +495,11 @@ class _RangeDialogState extends State<_RangeDialog> {
     required IconData icon,
     required String label,
     required TimeOfDay time,
+    required bool invalid,
     required VoidCallback? onTap,
   }) {
     return Material(
-      color: C.surface2,
+      color: invalid ? C.danger.withValues(alpha: 0.10) : C.surface2,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -489,7 +508,13 @@ class _RangeDialogState extends State<_RangeDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: onTap == null ? C.muted : C.blue),
+              Icon(icon,
+                  size: 20,
+                  color: invalid
+                      ? C.danger
+                      : onTap == null
+                          ? C.muted
+                          : C.blue),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -497,7 +522,9 @@ class _RangeDialogState extends State<_RangeDialog> {
                   children: [
                     Text(label, style: TextStyle(color: C.muted, fontSize: 12)),
                     Text(time.format(context),
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: invalid ? C.danger : C.blue)),
                   ],
                 ),
               ),

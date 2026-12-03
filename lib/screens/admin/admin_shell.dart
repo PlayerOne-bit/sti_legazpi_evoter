@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../theme.dart';
 import '../../data/mock.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/logout_confirmation.dart';
 import '../auth.dart';
+import 'admin_log.dart';
 import 'admin_manager.dart';
 import 'dashboard.dart';
 import 'history_manager.dart';
@@ -20,12 +24,14 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int i = 0;
+  Timer? _refreshTimer;
   static const titles = [
     'Dashboard',
     'Seasons',
     'Students',
     'History',
-    'Admins'
+    'Admins',
+    'Admin log'
   ];
   static const pages = [
     DashboardPage(),
@@ -33,15 +39,25 @@ class _AdminShellState extends State<AdminShell> {
     StudentManagerPage(),
     HistoryManagerPage(),
     AdminManagerPage(),
+    AdminLogPage(),
   ];
 
   @override
   void initState() {
     super.initState();
     state.loadAdmin();
+    _refreshTimer =
+        Timer.periodic(const Duration(seconds: 10), (_) => state.loadAdmin());
   }
 
-  void _signOut() {
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _signOut() async {
+    if (!await confirmSignOut(context) || !mounted) return;
     state.logout();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthPage()),
@@ -135,6 +151,10 @@ class _AdminShellState extends State<AdminShell> {
                             icon: Icon(Icons.admin_panel_settings_outlined),
                             selectedIcon: Icon(Icons.admin_panel_settings),
                             label: Text('Admins')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.receipt_long_outlined),
+                            selectedIcon: Icon(Icons.receipt_long),
+                            label: Text('Admin log')),
                       ],
                     ),
                     VerticalDivider(width: 1, color: C.line),
@@ -181,6 +201,10 @@ class _AdminShellState extends State<AdminShell> {
                           icon: Icon(Icons.admin_panel_settings_outlined),
                           selectedIcon: Icon(Icons.admin_panel_settings),
                           label: 'Admins'),
+                      NavigationDestination(
+                          icon: Icon(Icons.receipt_long_outlined),
+                          selectedIcon: Icon(Icons.receipt_long),
+                          label: 'Admin log'),
                     ],
                   ),
                 ),

@@ -71,7 +71,7 @@ if (-not $SkipWindows) {
     }
 
     # Start the app once to make sure it opens.
-    $proc = Start-Process (Join-Path $release "sti_legazpi_evoter.exe") -PassThru
+    $proc = Start-Process (Join-Path $release "sti_legazpi_evoter.exe") -WindowStyle Hidden -PassThru
     Start-Sleep -Seconds 8
     if ($proc.HasExited) { throw "The Windows app closed right after starting (exit code $($proc.ExitCode))." }
     Stop-Process -Id $proc.Id -Force

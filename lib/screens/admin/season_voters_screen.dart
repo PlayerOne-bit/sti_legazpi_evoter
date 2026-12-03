@@ -10,6 +10,7 @@ import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../widgets/centered_body.dart';
+import 'student_manager.dart';
 
 enum _Show { all, notVoted, voted, candidates }
 
@@ -784,6 +785,12 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
         subtitle: '${widget.club}  ·  ${widget.schoolYear}',
         actions: [
           IconButton(
+            tooltip: 'Student Manager',
+            icon: const Icon(Icons.people_outline),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const StudentManagerPage())),
+          ),
+          IconButton(
             tooltip: 'Export voter list with passwords',
             icon: _exporting
                 ? const SizedBox(
@@ -897,7 +904,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                               style: TextStyle(color: C.muted),
                             ),
                           ),
-                        ResponsiveGrid(children: [
+                        ResponsiveGrid(maxColumns: 1, children: [
                           for (var i = 0; i < list.length; i++)
                             FadeSlideIn(
                                 index: i + 2,

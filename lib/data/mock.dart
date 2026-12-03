@@ -266,9 +266,13 @@ class Candidate {
   final String motto;
   final String? imageUrl;
   final String studentNum;
+  final String section;
   const Candidate(
       this.id, this.positionId, this.name, this.partyList, this.color,
-      {this.motto = '', this.imageUrl, this.studentNum = ''});
+      {this.motto = '',
+      this.imageUrl,
+      this.studentNum = '',
+      this.section = ''});
   String get initials => personInitials(name);
 }
 
@@ -462,15 +466,14 @@ ClientElection? _clientElection(dynamic j) => j == null
     : ClientElection(j['id'], j['club'], j['schoolYear'],
         parseUtc(j['startDate']), parseUtc(j['endDate']), j['audience']);
 
-Candidate _candidate(dynamic c, {String studentNum = ''}) => Candidate(
-    c['id'],
-    c['positionId'],
-    personName(c['name']),
-    partyLabel(c['partyList']),
-    colorFor(c['id']),
-    motto: c['motto'] ?? '',
-    imageUrl: Api.absUrl(c['imageUrl']),
-    studentNum: studentNum);
+Candidate _candidate(dynamic c,
+        {String studentNum = '', String section = ''}) =>
+    Candidate(c['id'], c['positionId'], personName(c['name']),
+        partyLabel(c['partyList']), colorFor(c['id']),
+        motto: c['motto'] ?? '',
+        imageUrl: Api.absUrl(c['imageUrl']),
+        studentNum: studentNum,
+        section: section);
 
 List<PositionTally> _parseTally(dynamic j) => [
       for (final p in j)
@@ -502,6 +505,7 @@ class AppState extends ChangeNotifier {
 
   Student? me;
   bool homeLoaded = false;
+  bool _homeLoading = false;
   String? homeError;
   ClientElection? homeActive;
   ClientElection? homeOpenForOthers;
@@ -523,7 +527,9 @@ class AppState extends ChangeNotifier {
     return e == null ? '' : '${e.club}, ${e.schoolYear}';
   }
 
-  Future<void> loadHome() async {
+  Future<void> loadHome({bool loadNotices = true}) async {
+    if (_homeLoading) return;
+    _homeLoading = true;
     try {
       final j = await Api.get('/api/client/home');
       Api.syncFrom(j['serverTime']);
@@ -550,9 +556,11 @@ class AppState extends ChangeNotifier {
       }
       homeLoaded = true;
       homeError = null;
-      await loadStudentNotices();
+      if (loadNotices) await loadStudentNotices();
     } on ApiException catch (e) {
       homeError = e.message;
+    } finally {
+      _homeLoading = false;
     }
     notifyListeners();
   }
@@ -669,12 +677,6 @@ class AppState extends ChangeNotifier {
       if (e.status == 409 || e.status == 403) await loadHome();
       return e.message;
     }
-  }
-
-  Future<List<PositionTally>> fetchStudentTally() async {
-    final id = homeActive?.id;
-    if (id == null) throw ApiException(0, 'There is no open election.');
-    return _parseTally(await Api.get('/api/client/elections/$id/tally'));
   }
 
   bool adminLoaded = false;
@@ -1101,7 +1103,9 @@ class AppState extends ChangeNotifier {
         for (final x in p) Position(x['id'], x['title'], x['displayOrder'])
       ];
       adminCandidates = [
-        for (final x in c) _candidate(x, studentNum: x['studentNum'])
+        for (final x in c)
+          _candidate(x,
+              studentNum: x['studentNum'], section: x['section'] ?? '')
       ]..sort((a, b) => byName(a.name, b.name));
     } on ApiException {
       adminPositions = [];
@@ -1139,11 +1143,21 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<List<Student>> searchStudents(String query, {int limit = 8}) async {
+  Future<List<Student>> searchStudents(String query,
+      {int limit = 8, int? electionId}) async {
     final term = query.trim();
     if (term.isEmpty) return [];
+    final params = <String, String>{
+      'search': term,
+      'pageSize': '$limit',
+      'active': 'true',
+      if (electionId != null) ...{
+        'electionId': '$electionId',
+        'voted': 'false',
+      },
+    };
     final r = await Api.get(
-        '/api/admin/students?search=${Uri.encodeQueryComponent(term)}&pageSize=$limit');
+        '/api/admin/students?${Uri(queryParameters: params).query}');
     return [
       for (final s in r['items'] as List)
         Student(s['id'], s['studentNum'], personName(s['fullName']),

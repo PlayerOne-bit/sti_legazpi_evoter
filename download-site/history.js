@@ -2,6 +2,19 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "1.1.9 – 2.0.0",
+    date: "December 3, 2026",
+    title: "Simultaneous elections and candidate groups",
+    changes: [
+      "Voting seasons can run at the same time. The calendar marks shared dates more strongly when several seasons overlap.",
+      "Students no longer see a live tally. Student home screens update automatically as voting opens or closes, while turnout and tallies stay in the admin area.",
+      "Candidates are organized by position and party list on one screen. Add party lists, choose their colors and logos, add candidates, and edit candidate photos there.",
+      "Save and load position sets on the device used to manage the election. Candidate search shows active students who are eligible for that season and have not voted in it.",
+      "Voter and student records stay in one column at every window size. The Voters screen now links directly to Student Manager.",
+      "Admins can review a log of changes. Season time selection flags invalid closing times on same-day elections, and sign out now asks for confirmation."
+    ]
+  },
+  {
     versions: "1.1.8",
     date: "December 3, 2026",
     title: "Get your password",

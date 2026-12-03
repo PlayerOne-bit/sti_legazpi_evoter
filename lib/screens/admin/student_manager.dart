@@ -417,10 +417,10 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
 
         // On short screens (a phone held sideways) the search and filters scroll away with
         // the list, so the students get the whole height instead of a thin strip.
-        // Wide windows and phones held sideways show students in two or three columns.
+        // Students stay in a single-column list at every window size.
         // Rows are built lazily, since a school can have thousands of students.
         return LayoutBuilder(builder: (context, box) {
-          final columns = ResponsiveGrid.columnsFor(box.maxWidth - 40);
+          const columns = 1;
           final rows = (list.length + columns - 1) ~/ columns;
           Widget rowAt(int r) {
             final start = r * columns;

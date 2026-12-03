@@ -85,6 +85,14 @@ Small fixes are grouped with the version they came with.
 - The program **BSBA** is now **BSBAOM**, Bachelor of Science in Business Administration major in Operations Management. Students keep their program, and import files that still say BSBA are read as BSBAOM.
 - New program **BSAIS**, Bachelor of Science in Accounting Information System, for adding and importing students.
 
+### 1.1.9 – 2.0.0 · December 3, 2026
+- Voting seasons can run simultaneously. The calendar marks dates more strongly as overlapping seasons increase.
+- Students no longer see a live tally. Student home screens update automatically as a season opens or closes; turnout and tallies remain in the admin area.
+- Candidates and party lists are managed together by position. Party lists have editable colors and logos, candidates show their image, name, section and motto, and their photos can be changed from the card.
+- Add positions from the Candidates screen and save or load position sets on the current device. Candidate search is limited to active students eligible for the season who have not voted in it.
+- Voter and student lists stay in one column at every window size. The Voters screen links to Student Manager.
+- Admin write actions appear in an admin log. Same-day closing times cannot be set before opening times, and sign out asks for confirmation.
+
 ### 1.1.5 – 1.1.7 · December 2, 2026
 - After voting, students get an **official ballot receipt** with their choices, the time cast and a reference number. It is kept on their device and can be opened again from the home screen with **View ballot receipt** while the season is open.
 - Tapping a candidate opens a popup card with a large photo, name, position, party list and motto. On the ballot, the card also has a **Choose** button.

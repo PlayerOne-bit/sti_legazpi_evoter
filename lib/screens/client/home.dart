@@ -10,10 +10,10 @@ import '../../widgets/centered_body.dart';
 import '../../widgets/client/candidate_card.dart';
 import '../../widgets/doomsday_timer.dart';
 import '../auth.dart';
-import '../result_screen.dart';
 import 'receipt_screen.dart';
 import 'vote_screen.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/logout_confirmation.dart';
 
 String _firstName(String full) {
   final t = full.trim();
@@ -33,6 +33,7 @@ class ClientHome extends StatefulWidget {
 
 class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
   Timer? _noticeTimer;
+  Timer? _homeTimer;
   bool _showingNotices = false;
 
   @override
@@ -40,6 +41,8 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     state.loadHome().then((_) => _checkNotices());
+    _homeTimer = Timer.periodic(
+        const Duration(seconds: 5), (_) => state.loadHome(loadNotices: false));
     _noticeTimer =
         Timer.periodic(const Duration(minutes: 1), (_) => _checkNotices());
   }
@@ -113,10 +116,12 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
+    _homeTimer?.cancel();
     super.dispose();
   }
 
-  void _signOut(BuildContext context) {
+  Future<void> _signOut(BuildContext context) async {
+    if (!await confirmSignOut(context) || !context.mounted) return;
     state.logout();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthPage()),
@@ -166,10 +171,6 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
             showLogo: true,
             themeToggle: true,
             actions: [
-              IconButton(
-                  tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh),
-                  onPressed: state.loadHome),
               IconButton(
                   tooltip: 'Sign out',
                   icon: const Icon(Icons.logout),
@@ -232,14 +233,6 @@ class _ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
                               ),
                               const SizedBox(height: 10),
                             ],
-                            BlueButton(
-                              label: 'See live tally',
-                              icon: Icons.bar_chart,
-                              outlined: true,
-                              onPressed: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => const ResultScreen())),
-                            ),
                           ],
                         ),
                       )

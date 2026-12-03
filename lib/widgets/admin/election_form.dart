@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../data/api.dart';
 import 'form_dialog.dart';
-import 'party_widgets.dart';
 import 'season_range_picker.dart';
 import '../../data/mock.dart';
 import '../../theme.dart';
@@ -9,9 +7,6 @@ import '../../theme.dart';
 Future<void> showElectionForm(BuildContext context,
     {Election? existing}) async {
   final locked = existing != null && existing.status != ElectionStatus.upcoming;
-
-  await state.loadPartyLists();
-  if (!context.mounted) return;
 
   final clubCtl = TextEditingController(text: existing?.club ?? '');
   String year = existing?.schoolYear ?? state.schoolYears[1];
@@ -27,60 +22,10 @@ Future<void> showElectionForm(BuildContext context,
   String? error;
   bool saving = false;
 
-  final newPartyCtl = TextEditingController();
-  bool addingParty = false;
-  String? partyError;
-
   await showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) {
-        Future<void> addPartyList() async {
-          final name = newPartyCtl.text.trim();
-          if (name.isEmpty) return;
-          setS(() {
-            addingParty = true;
-            partyError = null;
-          });
-          try {
-            await state.ensurePartyList(name);
-            newPartyCtl.clear();
-          } on ApiException catch (e) {
-            partyError = e.message;
-          }
-          if (ctx.mounted) setS(() => addingParty = false);
-        }
-
-        Future<void> deletePartyList(PartyList p) async {
-          final ok = await showDialog<bool>(
-            context: ctx,
-            builder: (c) => AlertDialog(
-              title: Text('Delete ${p.name}?'),
-              content: const Text(
-                  'Removes the tag and its logo. Candidates who already use this '
-                  'party list keep the name.'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: const Text('Cancel')),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: C.danger),
-                  onPressed: () => Navigator.pop(c, true),
-                  child: const Text('Delete'),
-                ),
-              ],
-            ),
-          );
-          if (ok != true) return;
-          final err = await state.deletePartyList(p.id);
-          if (ctx.mounted) setS(() => partyError = err);
-        }
-
-        Future<void> editLogo(PartyList p) async {
-          await showPartyEditor(ctx, p.id);
-          if (ctx.mounted) setS(() {});
-        }
-
         return FormDialog(
           title: Text(
               existing == null ? 'Create voting season' : 'Edit voting season'),
@@ -225,64 +170,6 @@ Future<void> showElectionForm(BuildContext context,
                 ),
               ], right: [
                 if (!wide) const Divider(height: 32),
-                const Text('Party lists',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                    'Tap a tag to upload its logo. Party lists typed for candidates are added here too.',
-                    style: TextStyle(color: C.muted, fontSize: 12)),
-                const SizedBox(height: 8),
-                if (state.partyLists.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 6),
-                    child: Text('No party lists yet.',
-                        style: TextStyle(color: C.muted)),
-                  ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final p in state.partyLists)
-                      InputChip(
-                        avatar: PartyLogo.of(p, radius: 12),
-                        label: Text(p.name),
-                        tooltip: 'Upload or change the logo',
-                        onPressed: saving ? null : () => editLogo(p),
-                        deleteButtonTooltipMessage: 'Delete party list',
-                        onDeleted: saving ? null : () => deletePartyList(p),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: newPartyCtl,
-                        enabled: !saving && !addingParty,
-                        onSubmitted: (_) => addPartyList(),
-                        decoration: const InputDecoration(
-                            hintText: 'New party list name', isDense: true),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Add party list',
-                      icon: addingParty
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(Icons.add_circle_outline, color: C.blue),
-                      onPressed: saving || addingParty ? null : addPartyList,
-                    ),
-                  ],
-                ),
-                if (partyError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(partyError!, style: TextStyle(color: C.danger)),
-                  ),
-                const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -351,8 +238,6 @@ Future<void> showElectionForm(BuildContext context,
       },
     ),
   );
-
-  newPartyCtl.dispose();
 }
 
 class _DeletableChip extends StatelessWidget {
