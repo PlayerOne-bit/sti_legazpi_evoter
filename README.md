@@ -93,10 +93,11 @@ Small fixes are grouped with the version they came with.
 - Student rows no longer fade in after loading. History removes finished seasons without voters or candidates and refreshes with admin data.
 - Super-admin names use a rounded yellow label in the activity log; a red dot marks new log entries by other admins.
 
-### 2.0.4 · December 4, 2026
+### 2.0.4 – 2.0.5 · December 4, 2026
 - STI eVoter is available in a browser from the download page. iOS is listed as coming soon.
 - The admin activity log records successful admin sign-ins and sign-outs, shows whether the action came from phone, web or PC, and displays a bold timestamp with a relative age.
 - Super-admin usernames are blue text in the activity log. Candidate buttons now say **Nominate**.
+- Admin activity descriptions now cover position, candidate, voter, season, history, student, program, club, party-list, and account changes. Regular admin names are green; super-admin names remain blue.
 
 ### 1.1.8 · December 3, 2026
 - The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.

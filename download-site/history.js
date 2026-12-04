@@ -2,13 +2,14 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
-    versions: "2.0.4",
+    versions: "2.0.4 – 2.0.5",
     date: "December 4, 2026",
     title: "Try eVoter in your browser",
     changes: [
       "Open STI eVoter in a browser from the download page. iOS is listed as coming soon.",
       "Admin activity records successful sign-ins and sign-outs, identifies phone, web and PC clients, and shows a bold timestamp with a relative age.",
-      "Super-admin usernames are blue text in the activity log. Candidate buttons now say Nominate."
+      "Super-admin usernames are blue text in the activity log. Candidate buttons now say Nominate.",
+      "Admin activity descriptions now cover position, candidate, voter, season, history, student, program, club, party-list, and account changes. Regular admin names are green; super-admin names remain blue."
     ]
   },
   {

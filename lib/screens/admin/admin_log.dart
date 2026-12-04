@@ -16,6 +16,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   bool _loading = true;
   String? _error;
   Timer? _timer;
+  Timer? _relativeTimeTimer;
   bool _fetching = false;
   int _page = 1;
   int _total = 0;
@@ -29,11 +30,16 @@ class _AdminLogPageState extends State<AdminLogPage> {
     super.initState();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    // Relative labels depend on the current time, not just refreshed log data.
+    _relativeTimeTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _relativeTimeTimer?.cancel();
     super.dispose();
   }
 
@@ -254,14 +260,17 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                     ]),
                                 title: Text.rich(
                                     TextSpan(children: [
-                                      if (isSuper)
+                                      if (startsWithName)
                                         TextSpan(
                                             text: username,
-                                            style: TextStyle(color: C.blue)),
-                                      if (isSuper) const TextSpan(text: ' '),
+                                            style: TextStyle(
+                                                color:
+                                                    isSuper ? C.blue : C.ok)),
+                                      if (startsWithName)
+                                        const TextSpan(text: ' '),
                                       TextSpan(
                                           text: description?.isNotEmpty == true
-                                              ? (isSuper && startsWithName
+                                              ? (startsWithName
                                                   ? description!
                                                       .substring(
                                                           username.length)
