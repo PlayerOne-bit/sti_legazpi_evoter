@@ -1,6 +1,6 @@
 # STI Legazpi eVoter
 
-A voting app for student elections at STI College Legazpi, for **Android** and **Windows**. Students vote from their own phone or a school PC during a voting season. Admins run seasons, candidates and voter lists, and get the results the moment a season closes.
+A voting app for student elections at STI College Legazpi, for **Android**, **Windows** and **web**. Students vote from their own phone, a school PC or a browser during a voting season. Admins run seasons, candidates and voter lists, and get the results the moment a season closes.
 
 - **Download page:** Cloudflare Worker `sti-legazpi-evoter` (see [CLOUDFLARE-DEPLOY.md](CLOUDFLARE-DEPLOY.md) for its assigned URL).
 - **Tech stack, structure and services:** [DOCUMENTATION.md](DOCUMENTATION.md)
@@ -10,7 +10,7 @@ A voting app for student elections at STI College Legazpi, for **Android** and *
 
 1. **Get the app** from the download page and sign in with your **student number** and the **season password**. The password is emailed to `lastname.XXXXXX@legazpi.sti.edu.ph` or given by your adviser. To get it yourself, tap **Get password** under **Sign in**, enter your student number, pick the season and send. Signing in opens only the season that password belongs to.
 2. **Check what's on:** the sign-in screen shows seasons voting now and coming up, with countdowns. Open **Election results history** there to see announced winners.
-3. **Vote:** choose candidates for each position, within the selection limit set by the election admin, review your choices, then submit. You can vote once per season, and only while it is open.
+3. **Vote:** use the Android or Windows app, or open the web app from the download page. Choose candidates within each position's selection limit, review your choices, then submit. You can vote once per season, and only while it is open.
 4. **Get reminders:** in-app notices are timed for 72, 48 and 24 hours before a season opens, and at opening. They appear while the app is open or when it is reopened; they are not operating-system push notifications while the app is closed.
 5. **See the results** after the season is closed and tallied. A candidate cannot vote in the season where they are running.
 
@@ -50,7 +50,7 @@ flutter run -d windows --dart-define=API_URL=https://sti-evoter-api.onrender.com
 | `lib/widgets/` | Shared pieces: season cards, the date range calendar, candidate cards, the update dialog. |
 | `lib/data/` | `api.dart` (server calls and clock sync), `mock.dart` (app state and models), `app_update.dart` (self-update), `excel_io.dart`. |
 | `scripts/` | `build_release.ps1` and `create_keystore.ps1`. |
-| `download-site/` | The Cloudflare-hosted download page and release history. |
+| `download-site/` | The Cloudflare-hosted download page, release history and browser app. |
 | `wrangler.jsonc` | Deploys `download-site/` as Cloudflare Worker static assets. |
 | `assets/` | The logo, also used for the app icon (`dart run flutter_launcher_icons` after changing it). |
 
@@ -92,6 +92,11 @@ Small fixes are grouped with the version they came with.
 - Season form errors appear beside the club field. Loading screens use skeleton placeholders and show connection errors with retry options.
 - Student rows no longer fade in after loading. History removes finished seasons without voters or candidates and refreshes with admin data.
 - Super-admin names use a rounded yellow label in the activity log; a red dot marks new log entries by other admins.
+
+### 2.0.4 · December 4, 2026
+- STI eVoter is available in a browser from the download page. iOS is listed as coming soon.
+- The admin activity log records successful admin sign-ins and sign-outs, shows whether the action came from phone, web or PC, and displays a bold timestamp with a relative age.
+- Super-admin usernames are blue text in the activity log. Candidate buttons now say **Nominate**.
 
 ### 1.1.8 · December 3, 2026
 - The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.

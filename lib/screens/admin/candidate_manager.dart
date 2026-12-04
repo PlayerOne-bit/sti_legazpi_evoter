@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
@@ -297,8 +298,8 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
 
   Future<void> _positionDialog(int electionId, {Position? existing}) async {
     final titleCtl = TextEditingController(text: existing?.title ?? '');
-    final maxCtl =
-        TextEditingController(text: '${existing?.maxSelections ?? 2}');
+    int maxSelections = (existing?.maxSelections ?? 2).clamp(2, 12).toInt();
+    final maxCtl = TextEditingController(text: '$maxSelections');
     bool allowMultiple = existing?.allowMultipleVotes ?? false;
     final count = state.adminPositions.length;
     final maxRank = existing == null ? count + 1 : count;
@@ -355,12 +356,54 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                       saving ? null : (v) => setS(() => allowMultiple = v),
                 ),
                 if (allowMultiple)
-                  TextField(
-                    controller: maxCtl,
-                    enabled: !saving,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Maximum candidates to select'),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        const Expanded(
+                            child: Text('Maximum candidates to select')),
+                        Text('$maxSelections',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                      ]),
+                      Slider(
+                        value: maxSelections.toDouble(),
+                        min: 2,
+                        max: 12,
+                        divisions: 10,
+                        label: '$maxSelections',
+                        onChanged: saving
+                            ? null
+                            : (value) => setS(() {
+                                  maxSelections = value.round();
+                                  maxCtl.text = '$maxSelections';
+                                  error = null;
+                                }),
+                      ),
+                      TextField(
+                        controller: maxCtl,
+                        enabled: !saving,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: InputDecoration(
+                          labelText: 'Enter a limit from 2 to 12',
+                          errorText: error?.startsWith('Maximum') == true
+                              ? error
+                              : null,
+                        ),
+                        onChanged: (value) => setS(() {
+                          final parsed = int.tryParse(value);
+                          if (parsed == null || parsed < 2 || parsed > 12) {
+                            error = 'Maximum selections must be from 2 to 12.';
+                          } else {
+                            maxSelections = parsed;
+                            error = null;
+                          }
+                        }),
+                      ),
+                    ],
                   ),
                 const SizedBox(height: 10),
                 Text(
@@ -387,6 +430,15 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                         setS(() => error = 'Enter a position title.');
                         return;
                       }
+                      final parsedMax = int.tryParse(maxCtl.text);
+                      if (allowMultiple &&
+                          (parsedMax == null ||
+                              parsedMax < 2 ||
+                              parsedMax > 12)) {
+                        setS(() =>
+                            error = 'Maximum selections must be from 2 to 12.');
+                        return;
+                      }
                       setS(() {
                         saving = true;
                         error = null;
@@ -395,11 +447,11 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                           ? await state.addPosition(
                               electionId, titleCtl.text, rank,
                               allowMultipleVotes: allowMultiple,
-                              maxSelections: int.tryParse(maxCtl.text) ?? 2)
+                              maxSelections: maxSelections)
                           : await state.updatePosition(
                               electionId, existing.id, titleCtl.text, rank,
                               allowMultipleVotes: allowMultiple,
-                              maxSelections: int.tryParse(maxCtl.text) ?? 2);
+                              maxSelections: maxSelections);
                       if (!ctx.mounted) return;
                       if (err != null) {
                         setS(() {
@@ -1105,7 +1157,7 @@ class _SeasonCandidatesScreenState extends State<SeasonCandidatesScreen> {
                   child: Column(children: [
                     Icon(Icons.add_circle_outline, color: C.blue),
                     SizedBox(height: 3),
-                    Text('Add Candidate',
+                    Text('Nominate',
                         style: TextStyle(
                             color: C.blue, fontWeight: FontWeight.w700)),
                   ]),

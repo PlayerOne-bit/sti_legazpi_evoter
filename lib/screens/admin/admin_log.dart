@@ -89,9 +89,72 @@ class _AdminLogPageState extends State<AdminLogPage> {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return 'Unknown time';
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${date.year}-${two(date.month)}-${two(date.day)}  '
-        '${two(date.hour)}:${two(date.minute)}:${two(date.second)}';
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
+    ];
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    return '${months[date.month - 1]} ${two(date.day)}, ${date.year} - '
+        '${two(hour)}:${two(date.minute)}:${two(date.second)} ${date.hour < 12 ? 'AM' : 'PM'}';
   }
+
+  String _ago(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final age = DateTime.now().difference(date);
+    final seconds = age.inSeconds.clamp(0, 1 << 62).toInt();
+    late int count;
+    late String unit;
+    if (seconds < 60) {
+      count = seconds;
+      unit = 'second';
+    } else if (seconds < 3600) {
+      count = (seconds / 60).floor();
+      unit = 'minute';
+    } else if (seconds < 86400) {
+      count = (seconds / 3600).floor();
+      unit = 'hour';
+    } else if (seconds < 604800) {
+      count = (seconds / 86400).floor();
+      unit = 'day';
+    } else if (seconds < 31557600) {
+      count = (seconds / 604800).floor();
+      unit = 'week';
+    } else {
+      final years = seconds / 31557600;
+      if (years < 10) {
+        count = years.floor();
+        unit = 'year';
+      } else if (years < 100) {
+        count = (years / 10).floor();
+        unit = 'decade';
+      } else if (years < 1000) {
+        count = (years / 100).floor();
+        unit = 'century';
+      } else {
+        count = (years / 1000).floor();
+        unit = 'millennium';
+      }
+    }
+    return '$count $unit${count == 1 ? '' : 's'} ago';
+  }
+
+  IconData _clientIcon(dynamic value) => switch (value?.toString()) {
+        'phone' => Icons.phone_iphone,
+        'web' => Icons.language,
+        'pc' => Icons.computer,
+        _ => Icons.devices_other,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +211,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
                               final row = _items[i];
                               final status = row['statusCode'] as int? ?? 0;
                               final isSuper = row['isSuperAdmin'] == true;
+                              final clientType = row['clientType'];
                               final description =
                                   row['description']?.toString();
                               final username =
@@ -191,24 +255,9 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                 title: Text.rich(
                                     TextSpan(children: [
                                       if (isSuper)
-                                        WidgetSpan(
-                                            alignment:
-                                                PlaceholderAlignment.middle,
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 3),
-                                              decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFFFF3C4),
-                                                  borderRadius:
-                                                      BorderRadius.circular(7)),
-                                              child: Text(username,
-                                                  style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w800)),
-                                            )),
+                                        TextSpan(
+                                            text: username,
+                                            style: TextStyle(color: C.blue)),
                                       if (isSuper) const TextSpan(text: ' '),
                                       TextSpan(
                                           text: description?.isNotEmpty == true
@@ -224,15 +273,22 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                         fontWeight: FontWeight.w800)),
                                 subtitle: Padding(
                                   padding: const EdgeInsets.only(top: 4),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(_when(row['createdAt']),
-                                          style: TextStyle(
-                                              color: C.muted, fontSize: 12)),
-                                    ],
-                                  ),
+                                  child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 3,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Icon(_clientIcon(clientType),
+                                            size: 15, color: C.muted),
+                                        Text(_when(row['createdAt']),
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800)),
+                                        Text('· ${_ago(row['createdAt'])}',
+                                            style: TextStyle(
+                                                color: C.muted, fontSize: 12)),
+                                      ]),
                                 ),
                                 trailing: status >= 400
                                     ? Icon(Icons.error_outline, color: C.danger)

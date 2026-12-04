@@ -47,6 +47,16 @@ class Api {
     final uri = Uri.parse('$baseUrl$path');
     final headers = {
       'Content-Type': 'application/json',
+      'X-Client-Platform': kIsWeb
+          ? 'web'
+          : switch (defaultTargetPlatform) {
+              TargetPlatform.android || TargetPlatform.iOS => 'phone',
+              TargetPlatform.windows ||
+              TargetPlatform.linux ||
+              TargetPlatform.macOS =>
+                'pc',
+              _ => 'unknown',
+            },
       if (token != null) 'Authorization': 'Bearer $token',
     };
     final payload = body == null ? null : jsonEncode(body);

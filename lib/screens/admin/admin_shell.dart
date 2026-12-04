@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../theme.dart';
 import '../../data/mock.dart';
+import '../../data/api.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/loading_view.dart';
 import '../../widgets/logout_confirmation.dart';
@@ -55,6 +56,11 @@ class _AdminShellState extends State<AdminShell> {
 
   Future<void> _signOut() async {
     if (!await confirmSignOut(context) || !mounted) return;
+    try {
+      if (Api.role == 'admin') await Api.post('/api/auth/admin/logout');
+    } on ApiException {
+      // Signing out locally must still work if the server cannot be reached.
+    }
     state.logout();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthPage()),

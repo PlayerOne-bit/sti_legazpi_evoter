@@ -117,6 +117,7 @@ h1 span { color: var(--yellow); }
   text-decoration: none; cursor: pointer;
   transition: transform 120ms ease, filter 120ms ease, box-shadow 160ms ease;
 }
+.btn.disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; }
 .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .btn:active { transform: scale(0.98); }
 .btn:focus-visible, summary:focus-visible, .nav a:focus-visible, .nav-cta:focus-visible {
