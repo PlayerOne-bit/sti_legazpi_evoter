@@ -117,7 +117,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String _ago(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
-    final age = DateTime.now().difference(date);
+    final age = Api.now.difference(date);
     final seconds = age.inSeconds.clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
