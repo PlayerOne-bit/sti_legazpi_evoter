@@ -18,6 +18,8 @@ class _AdminLogPageState extends State<AdminLogPage> {
   Timer? _timer;
   Timer? _relativeTimeTimer;
   bool _fetching = false;
+  bool _clockSynced = false;
+  DateTime _now = Api.now;
   int _page = 1;
   int _total = 0;
   int? _latestSeenId;
@@ -31,8 +33,8 @@ class _AdminLogPageState extends State<AdminLogPage> {
     _load();
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
     // Relative labels depend on the current time, not just refreshed log data.
-    _relativeTimeTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
+    _relativeTimeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = Api.now);
     });
   }
 
@@ -48,6 +50,11 @@ class _AdminLogPageState extends State<AdminLogPage> {
     _fetching = true;
     if (mounted) setState(() => _loading = true);
     try {
+      if (!_clockSynced) {
+        await Api.syncClock();
+        _clockSynced = true;
+        _now = Api.now;
+      }
       final result =
           await Api.get('/api/admin/logs?page=$_page&pageSize=$_pageSize')
               as Map;
@@ -117,7 +124,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String _ago(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
-    final age = Api.now.difference(date);
+    final age = _now.difference(date);
     final seconds = age.inSeconds.clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
