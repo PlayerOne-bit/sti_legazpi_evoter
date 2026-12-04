@@ -21,6 +21,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   bool _fetching = false;
   bool _clockSynced = false;
   DateTime _now = Api.now;
+  String? _deviceId;
   int _page = 1;
   int _total = 0;
   int? _latestSeenId;
@@ -56,6 +57,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
         _clockSynced = true;
         _now = Api.now;
       }
+      final currentDeviceId = await Api.ensureClientDeviceId();
       final result =
           await Api.get('/api/admin/logs?page=$_page&pageSize=$_pageSize')
               as Map;
@@ -81,6 +83,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
             .fold<int>(0, (a, b) => a > b ? a : b);
         if (newest > (_latestSeenId ?? 0)) _latestSeenId = newest;
         _items = fetched;
+        _deviceId = currentDeviceId;
         _total = result['total'] as int? ?? 0;
         _loading = false;
         _error = null;
@@ -231,6 +234,12 @@ class _AdminLogPageState extends State<AdminLogPage> {
                               final status = row['statusCode'] as int? ?? 0;
                               final isSuper = row['isSuperAdmin'] == true;
                               final clientType = row['clientType'];
+                              final deviceId = row['deviceId']?.toString();
+                              final knownDevice = deviceId != null &&
+                                  deviceId.isNotEmpty &&
+                                  deviceId != 'unknown';
+                              final sameDevice =
+                                  knownDevice && deviceId == _deviceId;
                               final description =
                                   row['description']?.toString();
                               final username =
@@ -303,6 +312,23 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                       children: [
                                         Icon(_clientIcon(clientType),
                                             size: 15, color: C.muted),
+                                        Tooltip(
+                                          message: knownDevice
+                                              ? 'Device ID: $deviceId'
+                                              : 'Device ID unavailable for this older activity.',
+                                          child: Text(
+                                            !knownDevice
+                                                ? 'Device unknown'
+                                                : sameDevice
+                                                    ? 'This device'
+                                                    : 'Other device · ${deviceId.substring(0, deviceId.length < 8 ? deviceId.length : 8)}',
+                                            style: TextStyle(
+                                                color:
+                                                    sameDevice ? C.ok : C.muted,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
                                         Text(_when(row['createdAt']),
                                             style: const TextStyle(
                                                 fontSize: 12,

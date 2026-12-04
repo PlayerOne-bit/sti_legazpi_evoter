@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
@@ -123,11 +124,24 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
   List<AdminInfo> admins = [];
   String? loadError;
   bool loading = true;
+  Timer? _activityTimer;
+  bool _checkingActivity = false;
+  bool _hasOtherAdminActivity = false;
+  int? _latestActivityId;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _checkForOtherActivity();
+    _activityTimer = Timer.periodic(
+        const Duration(seconds: 10), (_) => _checkForOtherActivity());
+  }
+
+  @override
+  void dispose() {
+    _activityTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -151,6 +165,33 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
         loadError = e.message;
         loading = false;
       });
+    }
+  }
+
+  Future<void> _checkForOtherActivity() async {
+    if (_checkingActivity) return;
+    _checkingActivity = true;
+    try {
+      final result = await Api.get('/api/admin/logs?page=1&pageSize=50') as Map;
+      final rows = result['items'] as List;
+      final newest = rows
+          .map((row) => (row['id'] as num?)?.toInt() ?? 0)
+          .fold<int>(0, (a, b) => a > b ? a : b);
+      final previous = _latestActivityId;
+      final hasNewFromOtherAdmin = previous != null &&
+          rows.any((row) {
+            final id = (row['id'] as num?)?.toInt() ?? 0;
+            return id > previous && row['adminUsername'] != Api.displayName;
+          });
+      if (!mounted) return;
+      setState(() {
+        if (hasNewFromOtherAdmin) _hasOtherAdminActivity = true;
+        if (newest > (_latestActivityId ?? 0)) _latestActivityId = newest;
+      });
+    } on ApiException {
+      // Keep the last indicator state while the activity endpoint is offline.
+    } finally {
+      _checkingActivity = false;
     }
   }
 
@@ -468,18 +509,28 @@ class _AdminManagerPageState extends State<AdminManagerPage> {
       children: [
         Card(
           child: ListTile(
-            leading: Icon(Icons.receipt_long_outlined, color: C.blue),
+            leading: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (_hasOtherAdminActivity)
+                const Padding(
+                  padding: EdgeInsets.only(right: 6),
+                  child: Icon(Icons.circle, color: Colors.red, size: 11),
+                ),
+              Icon(Icons.receipt_long_outlined, color: C.blue),
+            ]),
             title: const Text('Admin activity log',
                 style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle:
                 const Text('Review recent changes made by administrators.'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('Admin activity log')),
-                body: const AdminLogPage(),
-              ),
-            )),
+            onTap: () {
+              setState(() => _hasOtherAdminActivity = false);
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Admin activity log')),
+                  body: const AdminLogPage(),
+                ),
+              ));
+            },
           ),
         ),
         const SizedBox(height: 12),

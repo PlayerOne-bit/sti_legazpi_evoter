@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiException implements Exception {
   final int status;
@@ -38,6 +40,35 @@ class Api {
   static String? role;
 
   static String? displayName;
+  static Future<String>? _clientDeviceIdFuture;
+
+  static Future<String> ensureClientDeviceId() =>
+      _clientDeviceIdFuture ??= _loadClientDeviceId();
+
+  static Future<String> _loadClientDeviceId() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString('sti_evoter_client_device_id');
+      if (saved != null && saved.isNotEmpty) {
+        return saved;
+      }
+      final id = _newClientDeviceId();
+      await preferences.setString('sti_evoter_client_device_id', id);
+      return id;
+    } catch (_) {
+      return _newClientDeviceId();
+    }
+  }
+
+  static String _newClientDeviceId() {
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
 
   static Duration clockOffset = Duration.zero;
   static DateTime get now => DateTime.now().add(clockOffset);
@@ -47,6 +78,7 @@ class Api {
     final uri = Uri.parse('$baseUrl$path');
     final headers = {
       'Content-Type': 'application/json',
+      'X-Client-Id': await ensureClientDeviceId(),
       'X-Client-Platform': kIsWeb
           ? 'web'
           : switch (defaultTargetPlatform) {
