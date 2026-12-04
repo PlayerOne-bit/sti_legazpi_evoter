@@ -17,6 +17,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String? _error;
   Timer? _timer;
   Timer? _relativeTimeTimer;
+  final Stopwatch _ageTicker = Stopwatch();
   bool _fetching = false;
   bool _clockSynced = false;
   DateTime _now = Api.now;
@@ -61,6 +62,9 @@ class _AdminLogPageState extends State<AdminLogPage> {
       final rows = result['items'] as List;
       final fetched = [for (final row in rows) Map<String, dynamic>.from(row)];
       if (!mounted) return;
+      _ageTicker
+        ..reset()
+        ..start();
       setState(() {
         if (_latestSeenId != null && _page == 1) {
           for (final row in fetched) {
@@ -121,11 +125,13 @@ class _AdminLogPageState extends State<AdminLogPage> {
         '${two(hour)}:${two(date.minute)}:${two(date.second)} ${date.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  String _ago(dynamic value) {
+  String _ago(dynamic value, dynamic serverAge) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
-    final age = _now.difference(date);
-    final seconds = age.inSeconds.clamp(0, 1 << 62).toInt();
+    final ageSeconds =
+        serverAge is num ? serverAge.toInt() : _now.difference(date).inSeconds;
+    final seconds =
+        (ageSeconds + _ageTicker.elapsed.inSeconds).clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
     if (seconds < 60) {
@@ -301,7 +307,8 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800)),
-                                        Text('· ${_ago(row['createdAt'])}',
+                                        Text(
+                                            '· ${_ago(row['createdAt'], row['ageSeconds'])}',
                                             style: TextStyle(
                                                 color: C.muted, fontSize: 12)),
                                       ]),
