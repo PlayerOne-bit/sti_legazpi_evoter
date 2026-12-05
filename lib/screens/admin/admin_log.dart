@@ -18,6 +18,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   Timer? _timer;
   Timer? _relativeTimeTimer;
   int _ageElapsedSeconds = 0;
+  Map<int, int> _ageBaseSeconds = {};
   bool _fetching = false;
   bool _clockSynced = false;
   DateTime _now = Api.now;
@@ -69,7 +70,32 @@ class _AdminLogPageState extends State<AdminLogPage> {
       final rows = result['items'] as List;
       final fetched = [for (final row in rows) Map<String, dynamic>.from(row)];
       if (!mounted) return;
+      final sampledAt = Api.now.toUtc();
+      final nextAgeBases = <int, int>{};
+      for (final row in fetched) {
+        final id = (row['id'] as num?)?.toInt();
+        if (id == null) continue;
+        final serverAge = int.tryParse(row['ageSeconds']?.toString() ?? '');
+        final createdAt =
+            DateTime.tryParse(row['createdAt']?.toString() ?? '')?.toUtc();
+        final timestampAge = createdAt == null
+            ? 0
+            : sampledAt
+                .difference(createdAt)
+                .inSeconds
+                .clamp(0, 1 << 62)
+                .toInt();
+        final previousAge = (_ageBaseSeconds[id] ?? 0) + _ageElapsedSeconds;
+        // Preserve each row's elapsed age across server refreshes. A transient
+        // zero or stale age in an API response must never reset the browser clock.
+        nextAgeBases[id] = <int>[
+          serverAge ?? 0,
+          timestampAge,
+          previousAge,
+        ].reduce((a, b) => a > b ? a : b);
+      }
       setState(() {
+        _ageBaseSeconds = nextAgeBases;
         _ageElapsedSeconds = 0;
         if (_latestSeenId != null && _page == 1) {
           for (final row in fetched) {
@@ -131,15 +157,9 @@ class _AdminLogPageState extends State<AdminLogPage> {
         '${two(hour)}:${two(date.minute)}:${two(date.second)} ${date.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  String _ago(dynamic value, dynamic serverAge) {
-    final raw = value?.toString() ?? '';
-    final parsedServerAge = int.tryParse(serverAge?.toString() ?? '');
-    final date = DateTime.tryParse(raw);
-    if (parsedServerAge == null && date == null) return '';
-    // The API age is the authoritative baseline. Count elapsed UI seconds locally
-    // between refreshes so the browser does not depend on parsing timestamp zones.
-    final baseline =
-        parsedServerAge ?? _now.toUtc().difference(date!.toUtc()).inSeconds;
+  String _ago(Map<String, dynamic> row) {
+    final id = (row['id'] as num?)?.toInt();
+    final baseline = id == null ? 0 : (_ageBaseSeconds[id] ?? 0);
     final seconds = (baseline + _ageElapsedSeconds).clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
@@ -339,8 +359,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800)),
-                                        Text(
-                                            '· ${_ago(row['createdAt'], row['ageSeconds'])}',
+                                        Text('· ${_ago(row)}',
                                             style: TextStyle(
                                                 color: C.muted, fontSize: 12)),
                                       ]),

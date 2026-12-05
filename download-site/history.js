@@ -2,21 +2,13 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
-    versions: "2.0.8",
+    versions: "2.0.7 – 2.0.8",
     date: "December 6, 2026",
     title: "Clearer season audience filters",
     changes: [
-      "The audience form uses a clear All students or Choose levels step, shows grade choices only for selected school levels, and keeps optional strand, course and section searches in a compact panel.",
-      "The web activity log advances server-calculated ages every second. Web app files ask browsers to revalidate so they pick up the latest fix."
-    ]
-  },
-  {
-    versions: "2.0.7",
-    date: "December 5, 2026",
-    title: "More precise voter groups",
-    changes: [
-      "Admin activity ages now update from the event time in the web app.",
-      "Choose voters by Junior High, Senior High or Tertiary, then narrow by grade, available strand or track, tertiary course, and section."
+      "The audience form starts with All students or Choose levels, shows grades only under selected school levels, and places the audience filters on the right in wide or landscape forms.",
+      "The web activity log preserves each row's age across refreshes, advances every second, and converts to minutes and hours. Web app files revalidate so browsers load the current fix.",
+      "Narrow voters by school level, grade, SHS strand or track, tertiary course, and active student section."
     ]
   },
   {

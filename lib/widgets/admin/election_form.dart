@@ -112,6 +112,80 @@ Future<void> showElectionForm(BuildContext context,
             .toSet()
             .toList()
           ..sort();
+        final audienceCard = _AudienceCard(
+          enabled: !locked,
+          specific: specificAudience,
+          levels: levels,
+          programs: programIds,
+          sections: sections,
+          grades: state.gradeLevels,
+          selectedBands: selectedBands.toSet(),
+          hasShs: hasShs,
+          availablePrograms: availablePrograms,
+          availableSections: availableSections,
+          programGroup: programGroup,
+          programSearch: programSearch,
+          sectionSearch: sectionSearch,
+          onSearchChanged: (_) => setS(() {}),
+          onSpecificChanged: (specific) => setS(() {
+            if (!specific) {
+              specificAudience = false;
+              levels = {...state.gradeLevels.map((grade) => grade.id)};
+              programIds.clear();
+              sections.clear();
+            } else if (!specificAudience) {
+              specificAudience = true;
+              levels.clear();
+            }
+          }),
+          onBandChanged: (band, selected) => setS(() {
+            specificAudience = true;
+            for (final grade in state.gradeLevels
+                .where((grade) => _band(grade.name) == band)) {
+              if (selected) {
+                levels.add(grade.id);
+              } else {
+                levels.remove(grade.id);
+              }
+            }
+            programIds.removeWhere((id) => !state.students.any((student) =>
+                student.programId == id &&
+                levels.contains(student.gradeLevelId)));
+            sections.clear();
+          }),
+          onGradeChanged: (gradeId, selected) => setS(() {
+            if (selected) {
+              levels.add(gradeId);
+            } else {
+              levels.remove(gradeId);
+            }
+            sections.clear();
+          }),
+          onProgramGroupChanged: (value) => setS(() {
+            programGroup = value;
+            programIds.clear();
+          }),
+          onProgramToggle: (id, selected) => setS(() {
+            if (selected) {
+              programIds.add(id);
+            } else {
+              programIds.remove(id);
+            }
+            sections.clear();
+          }),
+          onSectionToggle: (section, selected) => setS(() {
+            if (selected) {
+              sections.add(section);
+            } else {
+              sections.removeWhere(
+                  (value) => value.toLowerCase() == section.toLowerCase());
+            }
+          }),
+          onClearRefinements: () => setS(() {
+            programIds.clear();
+            sections.clear();
+          }),
+        );
         return FormDialog(
           title: Text(
               existing == null ? 'Create voting season' : 'Edit voting season'),
@@ -220,81 +294,7 @@ Future<void> showElectionForm(BuildContext context,
                     }
                   },
                 ),
-                _AudienceCard(
-                  enabled: !locked,
-                  specific: specificAudience,
-                  levels: levels,
-                  programs: programIds,
-                  sections: sections,
-                  grades: state.gradeLevels,
-                  selectedBands: selectedBands.toSet(),
-                  hasShs: hasShs,
-                  availablePrograms: availablePrograms,
-                  availableSections: availableSections,
-                  programGroup: programGroup,
-                  programSearch: programSearch,
-                  sectionSearch: sectionSearch,
-                  onSearchChanged: (_) => setS(() {}),
-                  onSpecificChanged: (specific) => setS(() {
-                    if (!specific) {
-                      specificAudience = false;
-                      levels = {...state.gradeLevels.map((grade) => grade.id)};
-                      programIds.clear();
-                      sections.clear();
-                    } else if (!specificAudience) {
-                      specificAudience = true;
-                      levels.clear();
-                    }
-                  }),
-                  onBandChanged: (band, selected) => setS(() {
-                    specificAudience = true;
-                    for (final grade in state.gradeLevels
-                        .where((grade) => _band(grade.name) == band)) {
-                      if (selected) {
-                        levels.add(grade.id);
-                      } else {
-                        levels.remove(grade.id);
-                      }
-                    }
-                    programIds.removeWhere((id) => !state.students.any(
-                        (student) =>
-                            student.programId == id &&
-                            levels.contains(student.gradeLevelId)));
-                    sections.clear();
-                  }),
-                  onGradeChanged: (gradeId, selected) => setS(() {
-                    if (selected) {
-                      levels.add(gradeId);
-                    } else {
-                      levels.remove(gradeId);
-                    }
-                    sections.clear();
-                  }),
-                  onProgramGroupChanged: (value) => setS(() {
-                    programGroup = value;
-                    programIds.clear();
-                  }),
-                  onProgramToggle: (id, selected) => setS(() {
-                    if (selected) {
-                      programIds.add(id);
-                    } else {
-                      programIds.remove(id);
-                    }
-                    sections.clear();
-                  }),
-                  onSectionToggle: (section, selected) => setS(() {
-                    if (selected) {
-                      sections.add(section);
-                    } else {
-                      sections.removeWhere((value) =>
-                          value.toLowerCase() == section.toLowerCase());
-                    }
-                  }),
-                  onClearRefinements: () => setS(() {
-                    programIds.clear();
-                    sections.clear();
-                  }),
-                ),
+                if (!wide) audienceCard,
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -310,6 +310,7 @@ Future<void> showElectionForm(BuildContext context,
                       locked ? null : (v) => setS(() => candidatesCanVote = v),
                 ),
               ], right: [
+                if (wide) audienceCard,
                 if (!wide) const Divider(height: 32),
                 Container(
                   padding: const EdgeInsets.all(10),
