@@ -2,6 +2,15 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "2.0.8",
+    date: "December 6, 2026",
+    title: "Clearer season audience filters",
+    changes: [
+      "The audience form uses a clear All students or Choose levels step, shows grade choices only for selected school levels, and keeps optional strand, course and section searches in a compact panel.",
+      "The web activity log advances server-calculated ages every second. Web app files ask browsers to revalidate so they pick up the latest fix."
+    ]
+  },
+  {
     versions: "2.0.7",
     date: "December 5, 2026",
     title: "More precise voter groups",

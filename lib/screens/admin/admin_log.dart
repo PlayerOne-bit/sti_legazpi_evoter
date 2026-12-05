@@ -17,6 +17,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String? _error;
   Timer? _timer;
   Timer? _relativeTimeTimer;
+  int _ageElapsedSeconds = 0;
   bool _fetching = false;
   bool _clockSynced = false;
   DateTime _now = Api.now;
@@ -35,7 +36,12 @@ class _AdminLogPageState extends State<AdminLogPage> {
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
     // Relative labels depend on the current time, not just refreshed log data.
     _relativeTimeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = Api.now);
+      if (mounted) {
+        setState(() {
+          _ageElapsedSeconds++;
+          _now = Api.now;
+        });
+      }
     });
   }
 
@@ -64,6 +70,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
       final fetched = [for (final row in rows) Map<String, dynamic>.from(row)];
       if (!mounted) return;
       setState(() {
+        _ageElapsedSeconds = 0;
         if (_latestSeenId != null && _page == 1) {
           for (final row in fetched) {
             final id = (row['id'] as num?)?.toInt();
@@ -124,13 +131,16 @@ class _AdminLogPageState extends State<AdminLogPage> {
         '${two(hour)}:${two(date.minute)}:${two(date.second)} ${date.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  String _ago(dynamic value) {
+  String _ago(dynamic value, dynamic serverAge) {
     final raw = value?.toString() ?? '';
-    final date = DateTime.tryParse(raw)?.toLocal();
-    if (date == null) return '';
-    // Calculate from the event timestamp each tick. Avoid cached/server age values:
-    // browsers may receive them with a different shape or retain stale response data.
-    final seconds = _now.difference(date).inSeconds.clamp(0, 1 << 62).toInt();
+    final parsedServerAge = int.tryParse(serverAge?.toString() ?? '');
+    final date = DateTime.tryParse(raw);
+    if (parsedServerAge == null && date == null) return '';
+    // The API age is the authoritative baseline. Count elapsed UI seconds locally
+    // between refreshes so the browser does not depend on parsing timestamp zones.
+    final baseline =
+        parsedServerAge ?? _now.toUtc().difference(date!.toUtc()).inSeconds;
+    final seconds = (baseline + _ageElapsedSeconds).clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
     if (seconds < 60) {
@@ -330,7 +340,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800)),
                                         Text(
-                                            '· ${_ago(row['createdAt'])}',
+                                            '· ${_ago(row['createdAt'], row['ageSeconds'])}',
                                             style: TextStyle(
                                                 color: C.muted, fontSize: 12)),
                                       ]),

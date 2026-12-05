@@ -80,6 +80,10 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 2.0.8 · December 6, 2026
+- The season audience form now starts with a simple **All students / Choose levels** choice, reveals grades only for selected school levels, and tucks strand, course and section filters into an optional searchable panel.
+- The activity log ages use the server's age value as a baseline and advance once per second in the browser. Web app entry files use no-cache headers so browsers pick up the current bundle.
+
 ### 2.0.7 · December 5, 2026
 - The web activity log recalculates relative ages from event timestamps every second.
 - Voting-season audiences can be narrowed by school level, grade, SHS strand or track, tertiary course, and active student section.

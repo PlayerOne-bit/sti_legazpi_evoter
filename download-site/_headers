@@ -5,3 +5,21 @@
 
 /config.js
   Cache-Control: no-cache
+
+/web/
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/web/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/web/flutter_bootstrap.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/web/main.dart.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/web/flutter_service_worker.js
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/web/version.json
+  Cache-Control: no-store, no-cache, must-revalidate
