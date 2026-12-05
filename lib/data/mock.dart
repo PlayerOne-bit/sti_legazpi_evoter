@@ -437,15 +437,27 @@ class Election {
   int eligibleCount;
   int votedCount;
   bool candidatesCanVote;
+  Set<int> programIds;
+  Set<String> sections;
   Election(this.id, this.schoolYear, this.club, this.startDate, this.endDate,
       this.levelIds,
       {this.positionCount = 0,
       this.candidatesCanVote = false,
       this.candidateCount = 0,
       this.eligibleCount = 0,
-      this.votedCount = 0});
+      this.votedCount = 0,
+      Set<int>? programIds,
+      Set<String>? sections})
+      : programIds = programIds ?? <int>{},
+        sections = sections ?? <String>{};
 
-  bool allows(Student s) => levelIds.contains(s.gradeLevelId);
+  bool allows(Student s) =>
+      levelIds.contains(s.gradeLevelId) &&
+      (programIds.isEmpty ||
+          (s.programId != null && programIds.contains(s.programId))) &&
+      (sections.isEmpty ||
+          sections.any(
+              (section) => section.toLowerCase() == s.section.toLowerCase()));
 
   ElectionStatus get status {
     final now = Api.now;
@@ -750,7 +762,13 @@ class AppState extends ChangeNotifier {
                 candidateCount: e['candidateCount'] ?? 0,
                 eligibleCount: e['eligibleCount'] ?? 0,
                 votedCount: e['votedCount'] ?? 0,
-                candidatesCanVote: e['candidatesCanVote'] == true),
+                candidatesCanVote: e['candidatesCanVote'] == true,
+                programIds: <int>{
+                  ...(e['programIds'] as List? ?? const []).cast<int>()
+                },
+                sections: <String>{
+                  ...(e['sections'] as List? ?? const []).cast<String>()
+                }),
       ];
       history = [
         for (final h in r[2])
@@ -933,6 +951,8 @@ class AppState extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required Set<int> levels,
+    Set<int> programIds = const {},
+    Set<String> sections = const {},
     bool candidatesCanVote = false,
   }) async {
     final body = {
@@ -941,6 +961,8 @@ class AppState extends ChangeNotifier {
       'startDate': start.toUtc().toIso8601String(),
       'endDate': end.toUtc().toIso8601String(),
       'gradeLevelIds': levels.toList()..sort(),
+      'programIds': programIds.toList()..sort(),
+      'sections': sections.toList()..sort(),
       'candidatesCanVote': candidatesCanVote,
     };
     try {

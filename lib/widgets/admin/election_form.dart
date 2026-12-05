@@ -18,6 +18,10 @@ Future<void> showElectionForm(BuildContext context,
   Set<int> levels = {
     ...(existing?.levelIds ?? state.gradeLevels.map((g) => g.id))
   };
+  Set<int> programIds = {...?existing?.programIds};
+  Set<String> sections = {...?existing?.sections};
+  final sectionSearch = TextEditingController();
+  String programGroup = 'Traditional';
   bool candidatesCanVote = existing?.candidatesCanVote ?? false;
   String? error;
   bool getClubError() =>
@@ -139,43 +143,210 @@ Future<void> showElectionForm(BuildContext context,
                   },
                 ),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Expanded(
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Expanded(
                       child: Text('Who can vote',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: TextStyle(fontWeight: FontWeight.w700))),
+                  if (!locked)
+                    TextButton(
+                      onPressed: () => setS(() {
+                        levels = {...state.gradeLevels.map((g) => g.id)};
+                        programIds.clear();
+                        sections.clear();
+                      }),
+                      child: const Text('All students'),
                     ),
-                    if (!locked) ...[
-                      TextButton(
-                        onPressed: () => setS(() =>
-                            levels = {...state.gradeLevels.map((g) => g.id)}),
-                        child: const Text('All'),
-                      ),
-                      TextButton(
-                        onPressed: () => setS(() => levels = <int>{}),
-                        child: const Text('Clear'),
-                      ),
-                    ],
-                  ],
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final g in state.gradeLevels)
-                      FilterChip(
-                        label: Text(g.name),
-                        selected: levels.contains(g.id),
-                        onSelected: locked
-                            ? null
-                            : (v) => setS(() {
-                                  if (v) {
+                ]),
+                Text('Choose a school level, then narrow by grade or class.',
+                    style: TextStyle(color: C.muted, fontSize: 12)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final band in const [
+                    'Junior High School',
+                    'Senior High School',
+                    'Tertiary'
+                  ])
+                    FilterChip(
+                      label: Text(band),
+                      selected: state.gradeLevels
+                          .where((g) => _band(g.name) == band)
+                          .every((g) => levels.contains(g.id)),
+                      onSelected: locked
+                          ? null
+                          : (selected) => setS(() {
+                                for (final g in state.gradeLevels
+                                    .where((g) => _band(g.name) == band)) {
+                                  if (selected) {
                                     levels.add(g.id);
                                   } else {
                                     levels.remove(g.id);
                                   }
-                                }),
+                                }
+                                programIds.clear();
+                                sections.clear();
+                              }),
+                    ),
+                ]),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final g in state.gradeLevels)
+                    FilterChip(
+                      label: Text(g.name),
+                      selected: levels.contains(g.id),
+                      onSelected: locked
+                          ? null
+                          : (selected) => setS(() {
+                                if (selected) {
+                                  levels.add(g.id);
+                                } else {
+                                  levels.remove(g.id);
+                                }
+                                sections.clear();
+                              }),
+                    ),
+                ]),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  title: Text(
+                    'Optional: narrow by strand, course or section${programIds.isNotEmpty || sections.isNotEmpty ? ' · filtered' : ''}',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                      'Only options found in the student list are shown.',
+                      style: TextStyle(color: C.muted, fontSize: 11)),
+                  children: [
+                    if (levels.any((id) => [5, 6].contains(id))) ...[
+                      Row(children: [
+                        for (final group in const ['Traditional', 'Modern'])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(group),
+                              selected: programGroup == group,
+                              onSelected: (_) =>
+                                  setS(() => programGroup = group),
+                            ),
+                          ),
+                      ]),
+                    ],
+                    Builder(builder: (_) {
+                      const traditional = {
+                        'ABM',
+                        'ASSH',
+                        'BE',
+                        'STEM',
+                        'HUMSS',
+                        'MAWD',
+                        'ICT'
+                      };
+                      final shs = levels.any((id) => [5, 6].contains(id));
+                      final tertiary = levels.any((id) => id >= 7);
+                      final options = state.programs
+                          .where((p) {
+                            final code = p.code.toUpperCase();
+                            const basicEdPrograms = {
+                              'JHS',
+                              'ACAD',
+                              'TECH',
+                              'ABM',
+                              'ASSH',
+                              'BE',
+                              'STEM',
+                              'HUMSS',
+                              'MAWD',
+                              'ICT'
+                            };
+                            final isTraditional = traditional.contains(code);
+                            final isModern = code == 'ACAD' || code == 'TECH';
+                            final shsOption = shs &&
+                                (programGroup == 'Traditional'
+                                    ? isTraditional
+                                    : isModern);
+                            final tertiaryOption =
+                                tertiary && !basicEdPrograms.contains(code);
+                            return shsOption || tertiaryOption;
+                          })
+                          .where((p) => state.students.any((s) =>
+                              s.isActive &&
+                              s.programId == p.id &&
+                              levels.contains(s.gradeLevelId)))
+                          .toList();
+                      if (options.isEmpty) return const SizedBox.shrink();
+                      return Wrap(spacing: 8, runSpacing: 4, children: [
+                        for (final p in options)
+                          FilterChip(
+                            label: Text(p.code),
+                            tooltip: p.name,
+                            selected: programIds.contains(p.id),
+                            onSelected: locked
+                                ? null
+                                : (selected) => setS(() {
+                                      if (selected) {
+                                        programIds.add(p.id);
+                                      } else {
+                                        programIds.remove(p.id);
+                                      }
+                                      sections.clear();
+                                    }),
+                          ),
+                      ]);
+                    }),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: sectionSearch,
+                      enabled: !locked,
+                      decoration: const InputDecoration(
+                        labelText: 'Find a section',
+                        hintText: 'Search available sections',
+                        prefixIcon: Icon(Icons.search),
+                        isDense: true,
                       ),
+                      onChanged: (_) => setS(() {}),
+                    ),
+                    Builder(builder: (_) {
+                      final available = state.students
+                          .where((s) =>
+                              s.isActive &&
+                              levels.contains(s.gradeLevelId) &&
+                              (programIds.isEmpty ||
+                                  (s.programId != null &&
+                                      programIds.contains(s.programId))) &&
+                              s.section.trim().isNotEmpty &&
+                              (sectionSearch.text.trim().isEmpty ||
+                                  s.section.toLowerCase().contains(
+                                      sectionSearch.text.trim().toLowerCase())))
+                          .map((s) => s.section.trim())
+                          .toSet()
+                          .toList()
+                        ..sort();
+                      return Wrap(spacing: 8, runSpacing: 4, children: [
+                        if (sections.isNotEmpty)
+                          ActionChip(
+                              label: const Text('Clear section filter'),
+                              onPressed: locked
+                                  ? null
+                                  : () => setS(() => sections.clear())),
+                        for (final section in available)
+                          FilterChip(
+                            label: Text(section),
+                            selected: sections.any((s) =>
+                                s.toLowerCase() == section.toLowerCase()),
+                            onSelected: locked
+                                ? null
+                                : (selected) => setS(() {
+                                      if (selected) {
+                                        sections.add(section);
+                                      } else {
+                                        sections.removeWhere((s) =>
+                                            s.toLowerCase() ==
+                                            section.toLowerCase());
+                                      }
+                                    }),
+                          ),
+                      ]);
+                    }),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -236,6 +407,8 @@ Future<void> showElectionForm(BuildContext context,
                         start: start,
                         end: end,
                         levels: levels,
+                        programIds: programIds,
+                        sections: sections,
                         candidatesCanVote: candidatesCanVote,
                       );
                       if (err != null) {
@@ -257,6 +430,12 @@ Future<void> showElectionForm(BuildContext context,
       },
     ),
   );
+}
+
+String _band(String name) {
+  if (name.toLowerCase().startsWith('tertiary')) return 'Tertiary';
+  final grade = int.tryParse(RegExp(r'\d+').firstMatch(name)?.group(0) ?? '');
+  return (grade ?? 0) >= 11 ? 'Senior High School' : 'Junior High School';
 }
 
 class _DeletableChip extends StatelessWidget {

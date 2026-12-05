@@ -80,6 +80,10 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 2.0.7 · December 5, 2026
+- The web activity log recalculates relative ages from event timestamps every second.
+- Voting-season audiences can be narrowed by school level, grade, SHS strand or track, tertiary course, and active student section.
+
 ### 2.0.1 · December 4, 2026
 - The Admins screen has a readable activity log with super-admin actions highlighted. Browse it 50 entries at a time.
 - Candidate management has colored party-list sections, candidate photo cards and collapsible position groups.
@@ -98,7 +102,7 @@ Small fixes are grouped with the version they came with.
 - The admin activity log records successful admin sign-ins and sign-outs, shows whether the action came from phone, web or PC, and displays a bold timestamp with a relative age.
 - Super-admin usernames are blue text in the activity log. Candidate buttons now say **Nominate**.
 - Admin activity descriptions now cover position, candidate, voter, season, history, student, program, club, party-list, and account changes. Regular admin names are green; super-admin names remain blue.
-- Activity ages use server-calculated timestamps and update each second. Each entry shows whether it came from this device or another device, and the Admin Activity Log button marks new actions by other admins.
+- Activity ages update each second. Each entry shows whether it came from this device or another device, and the Admin Activity Log button marks new actions by other admins.
 
 ### 1.1.8 · December 3, 2026
 - The student sign-in screen has a **Get password** button. Students enter their student number and pick an ongoing or upcoming season; **Send my password** becomes pressable once a season is picked. The server checks that the student is on that season's voter list and emails the password to their school address, made from their last name and student number. A student can ask again after 5 minutes.

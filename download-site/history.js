@@ -2,6 +2,15 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "2.0.7",
+    date: "December 5, 2026",
+    title: "More precise voter groups",
+    changes: [
+      "Admin activity ages now update from the event time in the web app.",
+      "Choose voters by Junior High, Senior High or Tertiary, then narrow by grade, available strand or track, tertiary course, and section."
+    ]
+  },
+  {
     versions: "2.0.4 – 2.0.6",
     date: "December 5, 2026",
     title: "Try eVoter in your browser",

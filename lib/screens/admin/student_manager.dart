@@ -16,8 +16,11 @@ enum _Status { active, inactive, all }
 class StudentManagerPage extends StatefulWidget {
   final bool standalone;
   final Set<int>? initialGradeLevelIds;
+  final Set<int>? initialProgramIds;
+  final Set<String>? initialSections;
   const StudentManagerPage(
-      {super.key, this.standalone = false, this.initialGradeLevelIds});
+      {super.key, this.standalone = false, this.initialGradeLevelIds,
+      this.initialProgramIds, this.initialSections});
 
   @override
   State<StudentManagerPage> createState() => _StudentManagerPageState();
@@ -289,6 +292,17 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
           final selectedGrades = widget.initialGradeLevelIds ?? gradeLevelIds;
           if (selectedGrades.isNotEmpty &&
               !selectedGrades.contains(s.gradeLevelId)) {
+            return false;
+          }
+          final selectedPrograms = widget.initialProgramIds ?? const <int>{};
+          if (selectedPrograms.isNotEmpty &&
+              (s.programId == null || !selectedPrograms.contains(s.programId))) {
+            return false;
+          }
+          final selectedSections = widget.initialSections ?? const <String>{};
+          if (selectedSections.isNotEmpty &&
+              !selectedSections.any((section) =>
+                  section.toLowerCase() == s.section.toLowerCase())) {
             return false;
           }
           if (term.isEmpty) return true;

@@ -17,7 +17,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String? _error;
   Timer? _timer;
   Timer? _relativeTimeTimer;
-  final Stopwatch _ageTicker = Stopwatch();
   bool _fetching = false;
   bool _clockSynced = false;
   DateTime _now = Api.now;
@@ -64,9 +63,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
       final rows = result['items'] as List;
       final fetched = [for (final row in rows) Map<String, dynamic>.from(row)];
       if (!mounted) return;
-      _ageTicker
-        ..reset()
-        ..start();
       setState(() {
         if (_latestSeenId != null && _page == 1) {
           for (final row in fetched) {
@@ -128,13 +124,13 @@ class _AdminLogPageState extends State<AdminLogPage> {
         '${two(hour)}:${two(date.minute)}:${two(date.second)} ${date.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  String _ago(dynamic value, dynamic serverAge) {
-    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  String _ago(dynamic value) {
+    final raw = value?.toString() ?? '';
+    final date = DateTime.tryParse(raw)?.toLocal();
     if (date == null) return '';
-    final ageSeconds =
-        serverAge is num ? serverAge.toInt() : _now.difference(date).inSeconds;
-    final seconds =
-        (ageSeconds + _ageTicker.elapsed.inSeconds).clamp(0, 1 << 62).toInt();
+    // Calculate from the event timestamp each tick. Avoid cached/server age values:
+    // browsers may receive them with a different shape or retain stale response data.
+    final seconds = _now.difference(date).inSeconds.clamp(0, 1 << 62).toInt();
     late int count;
     late String unit;
     if (seconds < 60) {
@@ -334,7 +330,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800)),
                                         Text(
-                                            '· ${_ago(row['createdAt'], row['ageSeconds'])}',
+                                            '· ${_ago(row['createdAt'])}',
                                             style: TextStyle(
                                                 color: C.muted, fontSize: 12)),
                                       ]),

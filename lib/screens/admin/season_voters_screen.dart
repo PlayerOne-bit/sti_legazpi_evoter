@@ -802,6 +802,16 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                                 .map((e) => e.levelIds)
                                 .firstOrNull ??
                             const <int>{},
+                        initialProgramIds: state.elections
+                                .where((e) => e.id == widget.electionId)
+                                .map((e) => e.programIds)
+                                .firstOrNull ??
+                            const <int>{},
+                        initialSections: state.elections
+                                .where((e) => e.id == widget.electionId)
+                                .map((e) => e.sections)
+                                .firstOrNull ??
+                            const <String>{},
                       )),
             ),
           ),
