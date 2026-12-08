@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../theme.dart';
@@ -21,7 +22,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
   Map<int, int> _ageBaseSeconds = {};
   bool _fetching = false;
   bool _clockSynced = false;
-  DateTime _now = Api.now;
   String? _deviceId;
   int _page = 1;
   int _total = 0;
@@ -40,7 +40,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
       if (mounted) {
         setState(() {
           _ageElapsedSeconds++;
-          _now = Api.now;
         });
       }
     });
@@ -61,7 +60,6 @@ class _AdminLogPageState extends State<AdminLogPage> {
       if (!_clockSynced) {
         await Api.syncClock();
         _clockSynced = true;
-        _now = Api.now;
       }
       final currentDeviceId = await Api.ensureClientDeviceId();
       final result =
@@ -78,13 +76,11 @@ class _AdminLogPageState extends State<AdminLogPage> {
         final serverAge = int.tryParse(row['ageSeconds']?.toString() ?? '');
         final createdAt =
             DateTime.tryParse(row['createdAt']?.toString() ?? '')?.toUtc();
+        // Never clamp with `1 << 62`: on the web, Dart shifts are 32-bit JS
+        // operations, so that bound is 0 and every age became "0 seconds ago".
         final timestampAge = createdAt == null
             ? 0
-            : sampledAt
-                .difference(createdAt)
-                .inSeconds
-                .clamp(0, 1 << 62)
-                .toInt();
+            : math.max(0, sampledAt.difference(createdAt).inSeconds);
         final previousAge = (_ageBaseSeconds[id] ?? 0) + _ageElapsedSeconds;
         // Preserve each row's elapsed age across server refreshes. A transient
         // zero or stale age in an API response must never reset the browser clock.
@@ -160,7 +156,7 @@ class _AdminLogPageState extends State<AdminLogPage> {
   String _ago(Map<String, dynamic> row) {
     final id = (row['id'] as num?)?.toInt();
     final baseline = id == null ? 0 : (_ageBaseSeconds[id] ?? 0);
-    final seconds = (baseline + _ageElapsedSeconds).clamp(0, 1 << 62).toInt();
+    final seconds = math.max(0, baseline + _ageElapsedSeconds);
     late int count;
     late String unit;
     if (seconds < 60) {

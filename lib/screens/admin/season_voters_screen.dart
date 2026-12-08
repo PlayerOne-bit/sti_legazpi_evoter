@@ -7,13 +7,14 @@ import '../../data/excel_io.dart';
 import '../../data/mock.dart';
 import '../../theme.dart';
 import '../../widgets/skeleton_loader.dart';
-import '../../widgets/responsive_grid.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/brand_app_bar.dart';
 import '../../widgets/centered_body.dart';
 import 'student_manager.dart';
 
 enum _Show { all, notVoted, voted, candidates }
+
+enum _Sort { name, grade, recentVote }
 
 class SeasonVotersScreen extends StatefulWidget {
   final int electionId;
@@ -36,6 +37,10 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
   bool _exporting = false;
   _Show _show = _Show.all;
   String _q = '';
+  int? _gradeId;
+  String? _section;
+  _Sort _sort = _Sort.name;
+  final _search = TextEditingController();
   final Set<int> _revealed = {};
   final Map<int, String> _newPasswords = {};
   final Set<int> _sending = {};
@@ -60,6 +65,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
     _poll?.cancel();
     _countdown?.cancel();
     _dataPoll?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -437,7 +443,7 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
   Widget _header(SeasonVoters d) {
     final notVoted = d.total - d.voted;
     final ratio = d.total == 0 ? 0.0 : d.voted / d.total;
-    Widget stat(String value, String label) => Expanded(
+    Widget stat(IconData icon, int value, String label) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -447,13 +453,17 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Icon(icon, size: 18, color: Colors.white70),
+                const SizedBox(height: 4),
                 CountUp(
-                    value: int.parse(value),
+                    value: value,
                     style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.w800)),
                 Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style:
                         const TextStyle(color: Colors.white70, fontSize: 12)),
               ],
@@ -473,41 +483,74 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.club,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800)),
-          Text('School year ${widget.schoolYear}',
-              style: const TextStyle(color: Colors.white70)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.club,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800)),
+                    Text('School year ${widget.schoolYear}',
+                        style: const TextStyle(color: Colors.white70)),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: d.closed
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : C.yellow,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(d.closed ? 'Closed' : 'Active',
+                    style: TextStyle(
+                        color: d.closed ? Colors.white : C.onYellow,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           Row(children: [
-            stat('${d.total}', 'On the list'),
+            stat(Icons.groups_outlined, d.total, 'On the list'),
             const SizedBox(width: 10),
-            stat('${d.voted}', 'Voted'),
+            stat(Icons.how_to_vote_outlined, d.voted, 'Voted'),
             const SizedBox(width: 10),
-            stat('$notVoted', 'Not voted'),
+            stat(Icons.hourglass_empty_rounded, notVoted, 'Not voted'),
           ]),
           const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: ratio),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) => LinearProgressIndicator(
-                value: v,
-                minHeight: 8,
-                color: C.yellow,
-                backgroundColor: Colors.white.withValues(alpha: 0.18),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: ratio),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 10,
+                      color: C.yellow,
+                      backgroundColor: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Text('${(ratio * 100).round()}% turnout',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text('${(ratio * 100).round()}% turnout',
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (!d.candidatesCanVote && d.candidates > 0) ...[
             Text(
                 d.candidates == 1
@@ -527,263 +570,541 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
     );
   }
 
-  Widget _filters(SeasonVoters d) {
+  /// Email progress, the email job and export in one card.
+  Widget _passwordsCard(SeasonVoters d) {
+    final sending = _job?.running ?? false;
+    final export = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+      onPressed: _exporting ? null : _export,
+      icon: _exporting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.download),
+      label: Text(_exporting
+          ? 'Exporting...'
+          : d.closed
+              ? 'Export voter list'
+              : 'Export with passwords'),
+    );
+    final email = FilledButton.icon(
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+      onPressed: !d.emailReady || sending ? null : () => _emailAll(d),
+      icon: const Icon(Icons.forward_to_inbox),
+      label: const Text('Email all passwords'),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          decoration: const InputDecoration(
-            hintText: 'Search name, number or section',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
-        ),
+        if (!d.closed) _emailProgressCard(d),
+        if (_job != null) ...[
+          const SizedBox(height: 10),
+          _jobCard(_job!),
+        ],
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final (value, label) in [
-              (_Show.all, 'All (${d.total})'),
-              (_Show.notVoted, 'Not voted (${d.total - d.voted})'),
-              (_Show.voted, 'Voted (${d.voted})'),
-              if (d.candidates > 0)
-                (_Show.candidates, 'Candidates (${d.candidates})'),
-            ])
-              ChoiceChip(
-                label: Text(label),
-                selected: _show == value ||
-                    (value == _Show.all &&
-                        _show == _Show.candidates &&
-                        d.candidates == 0),
-                onSelected: (_) => setState(() => _show = value),
-              ),
-          ],
-        ),
+        LayoutBuilder(builder: (context, c) {
+          if (d.closed) return export;
+          // Side by side when there is room, stacked on narrow phones.
+          if (c.maxWidth < 380) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [email, const SizedBox(height: 8), export],
+            );
+          }
+          return Row(children: [
+            Expanded(child: email),
+            const SizedBox(width: 10),
+            Expanded(child: export),
+          ]);
+        }),
+        if (!d.closed && !d.emailReady)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Email sending is not set up on the server yet.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: C.muted, fontSize: 12.5)),
+          ),
       ],
     );
   }
 
-  Widget _tile(SeasonVoter v, bool closed, bool emailReady) {
-    final pw = _newPasswords[v.studentId] ?? v.password;
-    final shown = _revealed.contains(v.studentId);
-    final details = [
-      v.studentNum,
-      v.gradeLevel,
-      if (v.section.isNotEmpty) 'Sec. ${v.section}',
-      if (v.programCode != null) v.programCode!,
-    ].join('  ·  ');
+  bool get _hasFilters =>
+      _q.isNotEmpty ||
+      _show != _Show.all ||
+      _gradeId != null ||
+      _section != null;
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _q = '';
+      _show = _Show.all;
+      _gradeId = null;
+      _section = null;
+    });
+  }
+
+  Widget _dropdown<T>({
+    required IconData icon,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      padding: const EdgeInsets.only(left: 10, right: 4),
+      decoration: BoxDecoration(
+        color: C.surface2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: C.line),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 17, color: C.muted),
+        const SizedBox(width: 6),
+        DropdownButtonHideUnderline(
+          child: DropdownButton<T>(
+            value: value,
+            items: items,
+            onChanged: onChanged,
+            isDense: true,
+            borderRadius: BorderRadius.circular(12),
+            style: TextStyle(
+                color: C.ink, fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _filters(SeasonVoters d, int shown) {
+    final grades = <int, String>{
+      for (final v in d.items) v.gradeLevelId: v.gradeLevel,
+    };
+    final sections = {
+      for (final v in d.items)
+        if (v.section.isNotEmpty &&
+            (_gradeId == null || v.gradeLevelId == _gradeId))
+          v.section,
+    }.toList()
+      ..sort(byName);
+    final gradeIds = grades.keys.toList()..sort();
+    return Container(
+      padding: const EdgeInsets.all(12),
       decoration: cardBox(),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CircleAvatar(
-            backgroundColor: v.hasVoted ? C.okBg : C.tint,
-            child: v.hasVoted
-                ? Icon(Icons.check, color: C.ok)
-                : Text(v.initials,
-                    style:
-                        TextStyle(color: C.blue, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(v.fullName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                    if (!v.isActive) ...[
-                      const SizedBox(width: 6),
-                      _Badge('Inactive', C.surface2, C.muted),
-                    ],
-                  ],
-                ),
-                Text(details,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: C.muted, fontSize: 12.5)),
-                if (!closed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Row(
-                      children: [
-                        Icon(
-                            v.passwordSentAt != null
-                                ? Icons.mark_email_read_outlined
-                                : Icons.mail_outline,
-                            size: 14,
-                            color: v.email == null
-                                ? C.danger
-                                : v.passwordSentAt != null
-                                    ? C.ok
-                                    : C.muted),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            v.email == null
-                                ? 'No school email. Check the student number.'
-                                : v.passwordSentAt != null
-                                    ? '${v.email}  ·  sent ${fmtDate(v.passwordSentAt!.toLocal())}'
-                                    : v.email!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: v.email == null ? C.danger : C.muted,
-                                fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (!closed && pw != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(Icons.key_outlined, size: 16, color: C.muted),
-                      const SizedBox(width: 6),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        child: Text(
-                          shown ? pw : '•' * pw.length,
-                          key: ValueKey(shown ? pw : 'hidden'),
-                          style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: shown ? 1.2 : 2,
-                              color: C.ink),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: shown ? 'Hide password' : 'Show password',
-                        iconSize: 18,
-                        icon: Icon(shown
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        onPressed: () => setState(() => shown
-                            ? _revealed.remove(v.studentId)
-                            : _revealed.add(v.studentId)),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Copy password',
-                        iconSize: 18,
-                        icon: const Icon(Icons.copy_rounded),
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: pw));
-                          if (mounted) _toast('Password copied.');
-                        },
-                      ),
-                      if (emailReady && v.email != null)
-                        _sending.contains(v.studentId)
-                            ? const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2)),
-                              )
-                            : IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: v.passwordSentAt != null
-                                    ? 'Email password again'
-                                    : 'Email password to ${v.email}',
-                                iconSize: 18,
-                                color: v.passwordSentAt != null ? C.ok : C.blue,
-                                icon: const Icon(Icons.send_rounded),
-                                onPressed: () => _emailOne(v),
-                              ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Row(
             children: [
-              if (v.isCandidate && !(_data?.counts(v) ?? true))
-                _Badge('Candidate', C.tint, C.blue)
-              else if (v.hasVoted)
-                _Badge('Voted', C.okBg, C.ok)
-              else
-                _Badge('Not voted', C.warnBg, C.warnFg),
-              if (v.isCandidate && (_data?.counts(v) ?? false))
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: _Badge('Candidate', C.tint, C.blue),
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    hintText: 'Search name, number or section',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _q.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _q = '');
+                            },
+                          ),
+                  ),
+                  onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
                 ),
-              if (v.votedAt != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(fmtDate(v.votedAt!.toLocal()),
-                      style: TextStyle(color: C.muted, fontSize: 11)),
+              ),
+              const SizedBox(width: 6),
+              PopupMenuButton<_Sort>(
+                tooltip: 'Sort',
+                initialValue: _sort,
+                icon: const Icon(Icons.sort_rounded),
+                onSelected: (s) => setState(() => _sort = s),
+                itemBuilder: (_) => [
+                  for (final (value, label) in [
+                    (_Sort.name, 'Name (A to Z)'),
+                    (_Sort.grade, 'Grade and section'),
+                    (_Sort.recentVote, 'Most recent vote'),
+                  ])
+                    CheckedPopupMenuItem(
+                        value: value,
+                        checked: _sort == value,
+                        child: Text(label)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final (value, label) in [
+                (_Show.all, 'All (${d.total})'),
+                (_Show.notVoted, 'Not voted (${d.total - d.voted})'),
+                (_Show.voted, 'Voted (${d.voted})'),
+                if (d.candidates > 0)
+                  (_Show.candidates, 'Candidates (${d.candidates})'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _show == value ||
+                      (value == _Show.all &&
+                          _show == _Show.candidates &&
+                          d.candidates == 0),
+                  onSelected: (_) => setState(() => _show = value),
                 ),
             ],
           ),
-          if (!closed)
-            PopupMenuButton<String>(
-              tooltip: 'Options',
-              onSelected: (value) =>
-                  value == 'email' ? _emailOne(v) : _reset(v),
-              itemBuilder: (_) => [
-                if (emailReady)
-                  PopupMenuItem(
-                    value: 'email',
-                    enabled: v.email != null,
-                    child: const ListTile(
-                      dense: true,
-                      leading: Icon(Icons.send_rounded),
-                      title: Text('Email password'),
-                    ),
+          if (grades.length > 1 || sections.length > 1) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (grades.length > 1)
+                  _dropdown<int?>(
+                    icon: Icons.school_outlined,
+                    value: _gradeId,
+                    items: [
+                      const DropdownMenuItem(
+                          value: null, child: Text('All grades')),
+                      for (final id in gradeIds)
+                        DropdownMenuItem(value: id, child: Text(grades[id]!)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _gradeId = v;
+                      _section = null;
+                    }),
                   ),
-                const PopupMenuItem(
-                  value: 'reset',
-                  child: ListTile(
-                    dense: true,
-                    leading: Icon(Icons.lock_reset),
-                    title: Text('Make new password'),
+                if (sections.length > 1)
+                  _dropdown<String?>(
+                    icon: Icons.class_outlined,
+                    value: sections.contains(_section) ? _section : null,
+                    items: [
+                      const DropdownMenuItem(
+                          value: null, child: Text('All sections')),
+                      for (final s in sections)
+                        DropdownMenuItem(value: s, child: Text('Sec. $s')),
+                    ],
+                    onChanged: (v) => setState(() => _section = v),
                   ),
-                ),
               ],
-            )
-          else
-            const SizedBox(width: 8),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                    shown == 1
+                        ? 'Showing 1 student'
+                        : 'Showing $shown students',
+                    style: TextStyle(color: C.muted, fontSize: 12.5)),
+              ),
+              if (_hasFilters)
+                TextButton.icon(
+                  onPressed: _clearFilters,
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                  label: const Text('Clear filters'),
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
 
+  Widget _pill(String text, {bool mono = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: C.surface2,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(text,
+            style: TextStyle(
+                color: C.muted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                fontFamily: mono ? 'monospace' : null)),
+      );
+
+  Widget _tile(SeasonVoter v, bool closed, bool emailReady) {
+    final pw = _newPasswords[v.studentId] ?? v.password;
+    final shown = _revealed.contains(v.studentId);
+    final notCounted = v.isCandidate && !(_data?.counts(v) ?? true);
+    final accent = notCounted
+        ? C.blue
+        : v.hasVoted
+            ? C.ok
+            : C.warnFg;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: cardBox(),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              child: Container(width: 4, color: accent)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: v.hasVoted ? C.okBg : C.tint,
+                  child: v.hasVoted
+                      ? Icon(Icons.check, color: C.ok)
+                      : Text(v.initials,
+                          style: TextStyle(
+                              color: C.blue, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(v.fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                          if (!v.isActive) ...[
+                            const SizedBox(width: 6),
+                            _Badge('Inactive', C.surface2, C.muted),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 5, runSpacing: 4, children: [
+                        _pill(v.studentNum, mono: true),
+                        _pill(v.gradeLevel),
+                        if (v.section.isNotEmpty) _pill('Sec. ${v.section}'),
+                        if (v.programCode != null) _pill(v.programCode!),
+                      ]),
+                      if (!closed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Row(
+                            children: [
+                              Icon(
+                                  v.passwordSentAt != null
+                                      ? Icons.mark_email_read_outlined
+                                      : Icons.mail_outline,
+                                  size: 14,
+                                  color: v.email == null
+                                      ? C.danger
+                                      : v.passwordSentAt != null
+                                          ? C.ok
+                                          : C.muted),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  v.email == null
+                                      ? 'No school email. Check the student number.'
+                                      : v.passwordSentAt != null
+                                          ? '${v.email}  ·  sent ${fmtDate(v.passwordSentAt!.toLocal())}'
+                                          : v.email!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color:
+                                          v.email == null ? C.danger : C.muted,
+                                      fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (!closed && pw != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.only(left: 8),
+                          decoration: BoxDecoration(
+                            color: C.surface2,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.key_outlined,
+                                  size: 16, color: C.muted),
+                              const SizedBox(width: 6),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                child: Text(
+                                  shown ? pw : '•' * pw.length,
+                                  key: ValueKey(shown ? pw : 'hidden'),
+                                  style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: shown ? 1.2 : 2,
+                                      color: C.ink),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip:
+                                    shown ? 'Hide password' : 'Show password',
+                                iconSize: 18,
+                                icon: Icon(shown
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined),
+                                onPressed: () => setState(() => shown
+                                    ? _revealed.remove(v.studentId)
+                                    : _revealed.add(v.studentId)),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Copy password',
+                                iconSize: 18,
+                                icon: const Icon(Icons.copy_rounded),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                      ClipboardData(text: pw));
+                                  if (mounted) _toast('Password copied.');
+                                },
+                              ),
+                              if (emailReady && v.email != null)
+                                _sending.contains(v.studentId)
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(10),
+                                        child: SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2)),
+                                      )
+                                    : IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: v.passwordSentAt != null
+                                            ? 'Email password again'
+                                            : 'Email password to ${v.email}',
+                                        iconSize: 18,
+                                        color: v.passwordSentAt != null
+                                            ? C.ok
+                                            : C.blue,
+                                        icon: const Icon(Icons.send_rounded),
+                                        onPressed: () => _emailOne(v),
+                                      ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (notCounted)
+                      _Badge('Candidate', C.tint, C.blue)
+                    else if (v.hasVoted)
+                      _Badge('Voted', C.okBg, C.ok)
+                    else
+                      _Badge('Not voted', C.warnBg, C.warnFg),
+                    if (v.isCandidate && !notCounted)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: _Badge('Candidate', C.tint, C.blue),
+                      ),
+                    if (v.votedAt != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(fmtDate(v.votedAt!.toLocal()),
+                            style: TextStyle(color: C.muted, fontSize: 11)),
+                      ),
+                  ],
+                ),
+                if (!closed)
+                  PopupMenuButton<String>(
+                    tooltip: 'Options',
+                    onSelected: (value) =>
+                        value == 'email' ? _emailOne(v) : _reset(v),
+                    itemBuilder: (_) => [
+                      if (emailReady)
+                        PopupMenuItem(
+                          value: 'email',
+                          enabled: v.email != null,
+                          child: const ListTile(
+                            dense: true,
+                            leading: Icon(Icons.send_rounded),
+                            title: Text('Email password'),
+                          ),
+                        ),
+                      const PopupMenuItem(
+                        value: 'reset',
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(Icons.lock_reset),
+                          title: Text('Make new password'),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<SeasonVoter> _visible(SeasonVoters d) {
+    final list = d.items.where((v) {
+      if (_show == _Show.candidates && d.candidates > 0) {
+        if (!v.isCandidate) return false;
+      } else {
+        // Candidates who cannot vote are only under Candidates.
+        if (!d.counts(v)) return false;
+        if (_show == _Show.voted && !v.hasVoted) return false;
+        if (_show == _Show.notVoted && v.hasVoted) return false;
+      }
+      if (_gradeId != null && v.gradeLevelId != _gradeId) return false;
+      if (_section != null && v.section != _section) return false;
+      if (_q.isEmpty) return true;
+      return v.fullName.toLowerCase().contains(_q) ||
+          v.studentNum.toLowerCase().contains(_q) ||
+          v.section.toLowerCase().contains(_q);
+    }).toList();
+    switch (_sort) {
+      case _Sort.name:
+        list.sort((a, b) => byName(a.fullName, b.fullName));
+      case _Sort.grade:
+        list.sort((a, b) {
+          final g = a.gradeLevelId.compareTo(b.gradeLevelId);
+          if (g != 0) return g;
+          final s = byName(a.section, b.section);
+          return s != 0 ? s : byName(a.fullName, b.fullName);
+        });
+      case _Sort.recentVote:
+        list.sort((a, b) {
+          final av = a.votedAt, bv = b.votedAt;
+          if (av != null && bv != null) return bv.compareTo(av);
+          if (av != null) return -1;
+          if (bv != null) return 1;
+          return byName(a.fullName, b.fullName);
+        });
+    }
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _data;
-    final list = d == null
-        ? const <SeasonVoter>[]
-        : (d.items.where((v) {
-            if (_show == _Show.candidates && d.candidates > 0) {
-              if (!v.isCandidate) return false;
-            } else {
-              // Candidates who cannot vote are only under Candidates.
-              if (!d.counts(v)) return false;
-              if (_show == _Show.voted && !v.hasVoted) return false;
-              if (_show == _Show.notVoted && v.hasVoted) return false;
-            }
-            if (_q.isEmpty) return true;
-            return v.fullName.toLowerCase().contains(_q) ||
-                v.studentNum.toLowerCase().contains(_q) ||
-                v.section.toLowerCase().contains(_q);
-          }).toList()
-          ..sort((a, b) => byName(a.fullName, b.fullName)));
+    final list = d == null ? const <SeasonVoter>[] : _visible(d);
 
     return Scaffold(
       appBar: BrandAppBar(
@@ -841,98 +1162,66 @@ class _SeasonVotersScreenState extends State<SeasonVotersScreen> {
                           style: TextStyle(color: C.danger)),
                     ),
                   )
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                      children: [
-                        FadeSlideIn(child: _header(d!)),
-                        const SizedBox(height: 12),
-                        FadeSlideIn(
-                          index: 1,
-                          child: Pressable(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: C.yellow,
-                                foregroundColor: C.onYellow,
-                                minimumSize: const Size.fromHeight(50),
-                              ),
-                              onPressed: _exporting ? null : _export,
-                              icon: _exporting
-                                  ? SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: C.onYellow))
-                                  : const Icon(Icons.download),
-                              label: Text(_exporting
-                                  ? 'Exporting...'
-                                  : d.closed
-                                      ? 'Export voter list (Excel)'
-                                      : 'Export voter list with passwords (Excel)'),
+                : LayoutBuilder(builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 860;
+                    final summary = wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 3, child: _header(d!)),
+                              const SizedBox(width: 14),
+                              Expanded(flex: 2, child: _passwordsCard(d)),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _header(d!),
+                              const SizedBox(height: 12),
+                              _passwordsCard(d),
+                            ],
+                          );
+                    return RefreshIndicator(
+                      onRefresh: _load,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                            sliver: SliverList(
+                              delegate: SliverChildListDelegate([
+                                FadeSlideIn(child: summary),
+                                const SizedBox(height: 16),
+                                FadeSlideIn(
+                                    index: 1, child: _filters(d, list.length)),
+                                if (list.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Text(
+                                      d.total == 0
+                                          ? 'No students are on this season\'s voter list. '
+                                              'Active students of the allowed grade levels are added automatically.'
+                                          : 'No students match these filters.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: C.muted),
+                                    ),
+                                  ),
+                              ]),
                             ),
                           ),
-                        ),
-                        if (!d.closed) ...[
-                          const SizedBox(height: 10),
-                          FadeSlideIn(child: _emailProgressCard(d)),
-                          const SizedBox(height: 10),
-                          FadeSlideIn(
-                            index: 1,
-                            child: Pressable(
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(50),
-                                ),
-                                onPressed:
-                                    !d.emailReady || (_job?.running ?? false)
-                                        ? null
-                                        : () => _emailAll(d),
-                                icon: const Icon(Icons.forward_to_inbox),
-                                label:
-                                    const Text('Send all passwords by email'),
-                              ),
+                          // Built lazily so large voter lists scroll smoothly.
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                            sliver: SliverList.builder(
+                              itemCount: list.length,
+                              itemBuilder: (_, i) =>
+                                  _tile(list[i], d.closed, d.emailReady),
                             ),
                           ),
-                          if (!d.emailReady)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                  'Email sending is not set up on the server yet.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      color: C.muted, fontSize: 12.5)),
-                            ),
                         ],
-                        if (_job != null) ...[
-                          const SizedBox(height: 12),
-                          FadeSlideIn(child: _jobCard(_job!)),
-                        ],
-                        const SizedBox(height: 16),
-                        FadeSlideIn(index: 1, child: _filters(d)),
-                        const SizedBox(height: 14),
-                        if (list.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              d.total == 0
-                                  ? 'No students are on this season\'s voter list. '
-                                      'Active students of the allowed grade levels are added automatically.'
-                                  : 'No students match.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: C.muted),
-                            ),
-                          ),
-                        ResponsiveGrid(maxColumns: 1, children: [
-                          for (var i = 0; i < list.length; i++)
-                            FadeSlideIn(
-                                index: i + 2,
-                                child: _tile(list[i], d.closed, d.emailReady)),
-                        ]),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }),
       ),
     );
   }

@@ -13,14 +13,26 @@ enum _ExcelAction { importFile, template }
 
 enum _Status { active, inactive, all }
 
+enum _Level {
+  jhs('Junior High'),
+  shs('Senior High'),
+  tertiary('Tertiary');
+
+  const _Level(this.label);
+  final String label;
+}
+
 class StudentManagerPage extends StatefulWidget {
   final bool standalone;
   final Set<int>? initialGradeLevelIds;
   final Set<int>? initialProgramIds;
   final Set<String>? initialSections;
   const StudentManagerPage(
-      {super.key, this.standalone = false, this.initialGradeLevelIds,
-      this.initialProgramIds, this.initialSections});
+      {super.key,
+      this.standalone = false,
+      this.initialGradeLevelIds,
+      this.initialProgramIds,
+      this.initialSections});
 
   @override
   State<StudentManagerPage> createState() => _StudentManagerPageState();
@@ -39,14 +51,28 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
   bool busy = false;
   _Status status = _Status.active;
   String? schoolYear;
+  _Level? level;
   final Set<int> gradeLevelIds = {};
+  final Set<int> programIds = {};
+
+  /// Lower-case section names.
+  final Set<String> sections = {};
+
+  /// Limit the list to the audience of the season this page was opened from.
+  bool _seasonScope = false;
+  bool _showFilters = false;
   int _studentPage = 1;
   static const _studentPageSize = 100;
+
+  bool get _fromSeason =>
+      (widget.initialGradeLevelIds?.isNotEmpty ?? false) ||
+      (widget.initialProgramIds?.isNotEmpty ?? false) ||
+      (widget.initialSections?.isNotEmpty ?? false);
 
   @override
   void initState() {
     super.initState();
-    gradeLevelIds.addAll(widget.initialGradeLevelIds ?? const {});
+    _seasonScope = _fromSeason;
     state.loadStudents();
     _checkSuper();
   }
@@ -64,49 +90,6 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Future<void> _selectGrades() async {
-    final selected = {...gradeLevelIds};
-    final result = await showDialog<Set<int>>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setS) => AlertDialog(
-                title: const Text('Filter by grade level'),
-                content: SizedBox(
-                    width: 360,
-                    child: ListView(shrinkWrap: true, children: [
-                      for (final grade in state.gradeLevels)
-                        CheckboxListTile(
-                          dense: true,
-                          title: Text(grade.name),
-                          value: selected.contains(grade.id),
-                          onChanged: (value) => setS(() => value == true
-                              ? selected.add(grade.id)
-                              : selected.remove(grade.id)),
-                        ),
-                    ])),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancel')),
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, <int>{}),
-                      child: const Text('Clear')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(ctx, selected),
-                      child: const Text('Apply')),
-                ],
-              )),
-    );
-    if (result != null) {
-      setState(() {
-        gradeLevelIds
-          ..clear()
-          ..addAll(result);
-        _studentPage = 1;
-      });
-    }
   }
 
   /// Asks how Grade 11 and 12 strands in the file are saved. Null means cancelled.
@@ -272,6 +255,236 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
     );
   }
 
+  _Level _levelOf(int gradeId) {
+    final grade = state.gradeLevels.where((g) => g.id == gradeId).firstOrNull;
+    if (grade == null) return _Level.jhs;
+    if (grade.tertiary) return _Level.tertiary;
+    final n =
+        int.tryParse(RegExp(r'\d+').firstMatch(grade.name)?.group(0) ?? '') ??
+            0;
+    return n >= 11 ? _Level.shs : _Level.jhs;
+  }
+
+  bool _inSeason(Student s) {
+    if (!_seasonScope) return true;
+    final grades = widget.initialGradeLevelIds ?? const <int>{};
+    if (grades.isNotEmpty && !grades.contains(s.gradeLevelId)) return false;
+    final programs = widget.initialProgramIds ?? const <int>{};
+    if (programs.isNotEmpty &&
+        (s.programId == null || !programs.contains(s.programId))) {
+      return false;
+    }
+    final seasonSections = widget.initialSections ?? const <String>{};
+    if (seasonSections.isNotEmpty &&
+        !seasonSections.any(
+            (section) => section.toLowerCase() == s.section.toLowerCase())) {
+      return false;
+    }
+    return true;
+  }
+
+  void _update(VoidCallback change) => setState(() {
+        change();
+        _studentPage = 1;
+      });
+
+  void _clearFilters() => _update(() {
+        schoolYear = null;
+        level = null;
+        gradeLevelIds.clear();
+        programIds.clear();
+        sections.clear();
+      });
+
+  Future<void> _pickSections(List<String> options) async {
+    final selected = {...sections};
+    final search = TextEditingController();
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final term = search.text.trim().toLowerCase();
+          final shown =
+              options.where((s) => s.toLowerCase().contains(term)).toList();
+          return AlertDialog(
+            title: const Text('Filter by section'),
+            content: SizedBox(
+              width: 380,
+              height: 420,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: search,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                        hintText: 'Search sections',
+                        prefixIcon: Icon(Icons.search)),
+                    onChanged: (_) => setS(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: shown.isEmpty
+                        ? Center(
+                            child: Text('No sections match.',
+                                style: TextStyle(color: C.muted)))
+                        : ListView(children: [
+                            for (final s in shown)
+                              CheckboxListTile(
+                                dense: true,
+                                title: Text(s),
+                                value: selected.contains(s.toLowerCase()),
+                                onChanged: (v) => setS(() => v == true
+                                    ? selected.add(s.toLowerCase())
+                                    : selected.remove(s.toLowerCase())),
+                              ),
+                          ]),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, <String>{}),
+                  child: const Text('Clear')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, selected),
+                  child: Text(selected.isEmpty
+                      ? 'Apply'
+                      : 'Apply (${selected.length})')),
+            ],
+          );
+        },
+      ),
+    );
+    search.dispose();
+    if (result != null) {
+      _update(() => sections
+        ..clear()
+        ..addAll(result));
+    }
+  }
+
+  Widget _filterLabel(String text) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 6),
+        child: Text(text,
+            style: TextStyle(
+                color: C.muted, fontSize: 12, fontWeight: FontWeight.w800)),
+      );
+
+  /// School level, then grade, then strand or course, then section. Each step only
+  /// offers values that exist among the students left by the steps before it.
+  Widget _filterPanel({
+    required Set<_Level> levels,
+    required List<GradeLevel> gradeOptions,
+    required Map<int, String> programOptions,
+    required List<String> sectionOptions,
+  }) {
+    final programLabel =
+        level == _Level.shs ? 'STRAND / TRACK' : 'COURSE / PROGRAM';
+    final programNames = {for (final p in state.programs) p.id: p.name};
+    final programEntries = programOptions.entries.toList()
+      ..sort((a, b) => byName(a.value, b.value));
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      constraints: const BoxConstraints(maxHeight: 300),
+      decoration: cardBox(),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _filterLabel('SCHOOL LEVEL'),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              ChoiceChip(
+                label: const Text('All levels'),
+                selected: level == null,
+                onSelected: (_) => _update(() {
+                  level = null;
+                  gradeLevelIds.clear();
+                  programIds.clear();
+                }),
+              ),
+              for (final l in _Level.values)
+                if (levels.contains(l))
+                  ChoiceChip(
+                    label: Text(l.label),
+                    selected: level == l,
+                    onSelected: (_) => _update(() {
+                      level = l;
+                      gradeLevelIds.clear();
+                      programIds.clear();
+                    }),
+                  ),
+            ]),
+            if (level != null && gradeOptions.length > 1) ...[
+              _filterLabel(
+                  level == _Level.tertiary ? 'YEAR LEVEL' : 'GRADE LEVEL'),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final g in gradeOptions)
+                  FilterChip(
+                    label: Text(g.name),
+                    selected: gradeLevelIds.contains(g.id),
+                    onSelected: (v) => _update(() => v
+                        ? gradeLevelIds.add(g.id)
+                        : gradeLevelIds.remove(g.id)),
+                  ),
+              ]),
+            ],
+            if (level != null &&
+                level != _Level.jhs &&
+                programEntries.isNotEmpty) ...[
+              _filterLabel(programLabel),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final p in programEntries)
+                  Tooltip(
+                    message: programNames[p.key] ?? p.value,
+                    child: FilterChip(
+                      label: Text(p.value),
+                      selected: programIds.contains(p.key),
+                      onSelected: (v) => _update(() =>
+                          v ? programIds.add(p.key) : programIds.remove(p.key)),
+                    ),
+                  ),
+              ]),
+            ],
+            if (level == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    'Pick a school level to filter by grade, strand or course.',
+                    style: TextStyle(color: C.muted, fontSize: 12)),
+              ),
+            if (sectionOptions.isNotEmpty) ...[
+              _filterLabel('SECTION'),
+              if (sectionOptions.length <= 12)
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  for (final s in sectionOptions)
+                    FilterChip(
+                      label: Text(s),
+                      selected: sections.contains(s.toLowerCase()),
+                      onSelected: (v) => _update(() => v
+                          ? sections.add(s.toLowerCase())
+                          : sections.remove(s.toLowerCase())),
+                    ),
+                ])
+              else
+                OutlinedButton.icon(
+                  onPressed: () => _pickSections(sectionOptions),
+                  icon: const Icon(Icons.class_outlined, size: 18),
+                  label: Text(sections.isEmpty
+                      ? 'Choose sections (${sectionOptions.length})'
+                      : '${sections.length} section${sections.length == 1 ? '' : 's'} selected'),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final content = ListenableBuilder(
@@ -285,32 +498,103 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
           ..sort((a, b) => b.compareTo(a));
         final active = state.students.where((s) => s.isActive).length;
         final inactive = state.students.length - active;
-        final filteredStudents = state.students.where((s) {
+
+        // Each filter step narrows the options offered by the next one. Selections
+        // that no longer have a matching option are ignored, so nothing filters invisibly.
+        final base = state.students.where((s) {
           if (status == _Status.active && !s.isActive) return false;
           if (status == _Status.inactive && s.isActive) return false;
           if (schoolYear != null && s.schoolYear != schoolYear) return false;
-          final selectedGrades = widget.initialGradeLevelIds ?? gradeLevelIds;
-          if (selectedGrades.isNotEmpty &&
-              !selectedGrades.contains(s.gradeLevelId)) {
-            return false;
-          }
-          final selectedPrograms = widget.initialProgramIds ?? const <int>{};
-          if (selectedPrograms.isNotEmpty &&
-              (s.programId == null || !selectedPrograms.contains(s.programId))) {
-            return false;
-          }
-          final selectedSections = widget.initialSections ?? const <String>{};
-          if (selectedSections.isNotEmpty &&
-              !selectedSections.any((section) =>
-                  section.toLowerCase() == s.section.toLowerCase())) {
-            return false;
-          }
+          return _inSeason(s);
+        }).toList();
+        final levels = {for (final s in base) _levelOf(s.gradeLevelId)};
+        final activeLevel = levels.contains(level) ? level : null;
+        final byLevel = activeLevel == null
+            ? base
+            : base
+                .where((s) => _levelOf(s.gradeLevelId) == activeLevel)
+                .toList();
+        final gradeOptions = activeLevel == null
+            ? const <GradeLevel>[]
+            : state.gradeLevels
+                .where((g) => byLevel.any((s) => s.gradeLevelId == g.id))
+                .toList();
+        final grades = gradeLevelIds
+            .where((id) => gradeOptions.any((g) => g.id == id))
+            .toSet();
+        final byGrade = grades.isEmpty
+            ? byLevel
+            : byLevel.where((s) => grades.contains(s.gradeLevelId)).toList();
+        final programOptions = activeLevel == null || activeLevel == _Level.jhs
+            ? const <int, String>{}
+            : {
+                for (final s in byGrade)
+                  if (s.programId != null)
+                    s.programId!: s.programCode ??
+                        state.programs
+                            .where((p) => p.id == s.programId)
+                            .map((p) => p.code)
+                            .firstOrNull ??
+                        'Program ${s.programId}',
+              };
+        final programs = programIds.where(programOptions.containsKey).toSet();
+        final byProgram = programs.isEmpty
+            ? byGrade
+            : byGrade.where((s) => programs.contains(s.programId)).toList();
+        final sectionByKey = <String, String>{
+          for (final s in byProgram)
+            if (s.section.trim().isNotEmpty)
+              s.section.trim().toLowerCase(): s.section.trim(),
+        };
+        final sectionOptions = sectionByKey.values.toList()..sort(byName);
+        final pickedSections = sections.where(sectionByKey.containsKey).toSet();
+        final bySection = pickedSections.isEmpty
+            ? byProgram
+            : byProgram
+                .where((s) =>
+                    pickedSections.contains(s.section.trim().toLowerCase()))
+                .toList();
+        final filteredStudents = bySection.where((s) {
           if (term.isEmpty) return true;
           return s.fullName.toLowerCase().contains(term) ||
               s.studentNum.toLowerCase().contains(term) ||
               (s.programCode ?? '').toLowerCase().contains(term) ||
               s.section.toLowerCase().contains(term);
         }).toList();
+        final filterCount = (activeLevel == null ? 0 : 1) +
+            grades.length +
+            programs.length +
+            pickedSections.length;
+        final hasFilters = filterCount > 0 || schoolYear != null;
+
+        // Removable chips for the filters in use, shown while the panel is closed.
+        final activeChips = <Widget>[
+          if (activeLevel != null)
+            InputChip(
+              label: Text(activeLevel.label),
+              onDeleted: () => _update(() {
+                level = null;
+                gradeLevelIds.clear();
+                programIds.clear();
+              }),
+            ),
+          for (final g in gradeOptions.where((g) => grades.contains(g.id)))
+            InputChip(
+              label: Text(g.name),
+              onDeleted: () => _update(() => gradeLevelIds.remove(g.id)),
+            ),
+          for (final id in programs)
+            InputChip(
+              label: Text(programOptions[id]!),
+              onDeleted: () => _update(() => programIds.remove(id)),
+            ),
+          for (final key in pickedSections)
+            InputChip(
+              label: Text('Sec. ${sectionByKey[key]}'),
+              onDeleted: () => _update(() => sections.remove(key)),
+            ),
+        ];
+
         final pageCount = (filteredStudents.length / _studentPageSize)
             .ceil()
             .clamp(1, 1 << 30)
@@ -328,17 +612,44 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                 Expanded(
                   child: TextField(
                     controller: _search,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Search name, number, section or program',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: q.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                _search.clear();
+                                _update(() => q = '');
+                              },
+                            ),
                     ),
-                    onChanged: (v) => setState(() {
-                      q = v;
-                      _studentPage = 1;
-                    }),
+                    onChanged: (v) => _update(() => q = v),
                   ),
                 ),
                 const SizedBox(width: 8),
+                Badge(
+                  isLabelVisible: filterCount > 0,
+                  label: Text('$filterCount'),
+                  backgroundColor: C.blue,
+                  child: IconButton(
+                    tooltip: _showFilters ? 'Hide filters' : 'Show filters',
+                    isSelected: _showFilters,
+                    style: IconButton.styleFrom(
+                      backgroundColor: _showFilters ? C.tint : null,
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: Icon(Icons.tune_rounded,
+                        color:
+                            filterCount > 0 || _showFilters ? C.blue : C.muted),
+                    onPressed: () =>
+                        setState(() => _showFilters = !_showFilters),
+                  ),
+                ),
                 if (busy)
                   const SizedBox(
                     width: 48,
@@ -400,10 +711,7 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                       label: Text('All (${state.students.length})')),
                 ],
                 selected: {status},
-                onSelectionChanged: (v) => setState(() {
-                  status = v.first;
-                  _studentPage = 1;
-                }),
+                onSelectionChanged: (v) => _update(() => status = v.first),
               ),
             ),
           ),
@@ -414,38 +722,37 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
+                if (_fromSeason) ...[
+                  Tooltip(
+                    message: _seasonScope
+                        ? 'Showing only students in this season\'s audience. Tap to show all students.'
+                        : 'Tap to show only students in this season\'s audience.',
+                    child: FilterChip(
+                      avatar: Icon(Icons.how_to_vote_outlined,
+                          size: 18, color: _seasonScope ? C.blue : C.muted),
+                      showCheckmark: false,
+                      label: const Text('Season audience'),
+                      selected: _seasonScope,
+                      onSelected: (v) => _update(() => _seasonScope = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 _dropdown<String>(
                   value: schoolYear,
                   allLabel: 'All school years',
                   items: [for (final y in years) (y, 'S.Y. $y')],
-                  onChanged: (v) => setState(() {
-                    schoolYear = v;
-                    _studentPage = 1;
-                  }),
+                  onChanged: (v) => _update(() => schoolYear = v),
                 ),
-                const SizedBox(width: 8),
-                if (widget.initialGradeLevelIds == null)
-                  OutlinedButton.icon(
-                    onPressed: _selectGrades,
-                    icon: const Icon(Icons.filter_alt_outlined, size: 18),
-                    label: Text(gradeLevelIds.isEmpty
-                        ? 'All year levels'
-                        : '${gradeLevelIds.length} grade${gradeLevelIds.length == 1 ? '' : 's'}'),
-                  )
-                else
-                  Chip(
-                      label: Text(
-                          '${widget.initialGradeLevelIds!.length} season grade${widget.initialGradeLevelIds!.length == 1 ? '' : 's'}')),
-                if (schoolYear != null ||
-                    (widget.initialGradeLevelIds == null &&
-                        gradeLevelIds.isNotEmpty)) ...[
+                if (!_showFilters)
+                  for (final chip in activeChips) ...[
+                    const SizedBox(width: 6),
+                    chip,
+                  ],
+                if (hasFilters) ...[
                   const SizedBox(width: 4),
                   TextButton.icon(
-                    onPressed: () => setState(() {
-                      schoolYear = null;
-                      gradeLevelIds.clear();
-                      _studentPage = 1;
-                    }),
+                    onPressed: _clearFilters,
                     icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
                     label: const Text('Clear'),
                   ),
@@ -453,12 +760,26 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
               ],
             ),
           ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _showFilters
+                ? _filterPanel(
+                    levels: levels,
+                    gradeOptions: gradeOptions,
+                    programOptions: programOptions,
+                    sectionOptions: sectionOptions,
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                    '${filteredStudents.length} student${filteredStudents.length == 1 ? '' : 's'}',
+                    '${filteredStudents.length} student${filteredStudents.length == 1 ? '' : 's'}'
+                    '${_seasonScope ? ' in this season\'s audience' : ''}',
                     style: TextStyle(
                         color: C.muted, fontWeight: FontWeight.w600))),
           ),
@@ -566,8 +887,8 @@ class _StudentManagerPageState extends State<StudentManagerPage> {
                 columns);
           }
 
-          final key = ValueKey(
-              '$status-$schoolYear-${gradeLevelIds.join(',')}-$columns');
+          final key = ValueKey('$status-$schoolYear-$_seasonScope-$activeLevel-'
+              '${grades.join(',')}-${programs.join(',')}-${pickedSections.join(',')}-$columns');
           if (MediaQuery.sizeOf(context).height < 560) {
             return CustomScrollView(
               key: key,

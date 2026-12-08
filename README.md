@@ -80,6 +80,11 @@ Add `-Mandatory` to force everyone to update. Always build both platforms, becau
 
 Small fixes are grouped with the version they came with.
 
+### 2.0.9 · December 9, 2026
+- The web activity log counts up again. The browser build capped every age at 0 seconds, so it never reached minutes or hours.
+- The Voters screen puts turnout beside one card for password emails and Excel export on wide screens. Voters can be filtered by status, grade and section, sorted by name, grade or most recent vote, and each row shows a colored status strip.
+- Student Manager has a **Filters** panel: school level, then grade, then Senior High strand or track or tertiary course, then section. Lists opened from a season start on the **Season audience** and can be widened to all students.
+
 ### 2.0.7 – 2.0.8 · December 6, 2026
 - The season audience form starts with **All students / Choose levels**, reveals grade options only for selected school levels, and places the audience card in the right column on Windows and landscape layouts. Optional strand, course and section filters stay searchable and compact.
 - The web activity log preserves each row's age across refreshes, advances it every second, and converts seconds to minutes, hours and days. Web app entry files revalidate so browsers pick up the current bundle.

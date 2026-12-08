@@ -2,6 +2,16 @@
 // Small fix releases are grouped with the version they came with. Keep in step with README.md.
 window.EVOTER_HISTORY = [
   {
+    versions: "2.0.9",
+    date: "December 9, 2026",
+    title: "Clearer voter lists and student filters",
+    changes: [
+      "The web activity log now counts up from seconds to minutes, hours and days instead of staying at 0 seconds ago.",
+      "The Voters screen shows turnout and the password email and export tools side by side on wide screens. Filter voters by status, grade and section, sort them, and clear filters in one tap.",
+      "Student Manager filters by school level, then grade, Senior High strand or track, tertiary course and section. Lists opened from a season can switch between the season audience and all students."
+    ]
+  },
+  {
     versions: "2.0.7 – 2.0.8",
     date: "December 6, 2026",
     title: "Clearer season audience filters",
