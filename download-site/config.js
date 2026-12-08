@@ -1,1 +1,1 @@
-window.EVOTER_API = "https://sti-evoter-api.onrender.com";
+window.EVOTER_API = "https://sti-legazpi-evoter-api.wakaione.com";

@@ -15,7 +15,7 @@ Set-Location $projectRoot
 
 $ApiUrl = $ApiUrl.TrimEnd("/")
 if ($ApiUrl -notmatch "^https://") {
-    throw "ApiUrl must start with https:// (for example https://sti-evoter-api.onrender.com)."
+    throw "ApiUrl must start with https:// (for example https://sti-legazpi-evoter-api.wakaione.com)."
 }
 
 $version = (Select-String -Path pubspec.yaml -Pattern "^version:\s*(\S+)").Matches[0].Groups[1].Value

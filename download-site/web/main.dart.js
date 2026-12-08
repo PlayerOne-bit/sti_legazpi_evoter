@@ -31997,8 +31997,8 @@ _.b=b
 _.c=c
 _.d=d},
 rw(a,b){return new A.bX(a,b)},
-Qb(){var s="https://sti-evoter-api.onrender.com"
-return B.c.fj(s,"/")?B.c.a3(s,0,34):s},
+Qb(){var s="https://sti-legazpi-evoter-api.wakaione.com"
+return B.c.fj(s,"/")?B.c.a3(s,0,42):s},
 b1_(){var s=$.b0X
 return s==null?$.b0X=A.Qa():s},
 Qa(){var s=0,r=A.r(t.N),q,p=2,o=[],n,m,l,k,j,i

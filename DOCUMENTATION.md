@@ -101,7 +101,7 @@ All services run on free plans.
 
 | Service | Role | Details |
 |---|---|---|
-| **Render** | Hosts the API | Free web service `sti-evoter-api` in Singapore, built from the `Dockerfile` via `render.yaml`. Redeploys automatically on every push to the backend's `master` branch. Provides HTTPS. Settings (database URL, keys, email) are environment variables in Render. |
+| **Render** | Hosts the API | Free web service `sti-evoter-api` in Singapore, reached at `https://sti-legazpi-evoter-api.wakaione.com` (the old `sti-evoter-api.onrender.com` address still works), built from the `Dockerfile` via `render.yaml`. Redeploys automatically on every push to the backend's `master` branch. Provides HTTPS. Settings (database URL, keys, email) are environment variables in Render. |
 | **Neon** | PostgreSQL database | Serverless PostgreSQL 18 in AWS Singapore, branch `production`. Sleeps after about 5 minutes without queries and wakes on the next one. Holds all data, uploaded photos (`StoredFiles`) and encryption keys (`DataProtectionKeys`). |
 | **Cloudflare Workers** | Download page | Publishes `download-site/` from `master` on every push (`wrangler.jsonc`). Sets security headers with `download-site/_headers`. |
 | **GitHub Releases** | App files | Each release (`v1.0.8` and so on) holds the APK, the Windows zip and `version.json` with versions, sizes and SHA-256 hashes. The API reads `version.json` from the newest release. |

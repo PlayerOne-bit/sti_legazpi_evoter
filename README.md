@@ -41,7 +41,7 @@ You need Flutter (stable), Android Studio for the Android SDK, and Visual Studio
 flutter pub get
 flutter run -d windows                      # talks to http://localhost:5080
 flutter run -d <android-device>             # emulator uses http://10.0.2.2:5080
-flutter run -d windows --dart-define=API_URL=https://sti-evoter-api.onrender.com
+flutter run -d windows --dart-define=API_URL=https://sti-legazpi-evoter-api.wakaione.com
 ```
 
 | Folder | What is in it |
@@ -69,7 +69,7 @@ Each release:
 3. Add the version to the **Update history** below and to `download-site/history.js`.
 4. Run:
    ```powershell
-   .\scripts\build_release.ps1 -ApiUrl https://sti-evoter-api.onrender.com -Notes "What changed" -GitHubRelease
+   .\scripts\build_release.ps1 -ApiUrl https://sti-legazpi-evoter-api.wakaione.com -Notes "What changed" -GitHubRelease
    ```
    This builds the APK and Windows zip, checks the Windows app opens, writes `version.json` with sizes and SHA-256 hashes, and publishes GitHub release `v1.0.6`.
 5. Commit and push. Cloudflare republishes the download page from `master`; within 5 minutes installed apps show **Update**.
